@@ -1,0 +1,126 @@
+Spring Boot beginner explanation
+
+1) DTO (Data Transfer Object)
+A DTO is just a simple Java class used to transfer data between the client and the server.
+It defines what the request body looks like when Flutter sends JSON, and what the response looks like when the backend sends JSON back.
+
+Example:
+- RegisterRequest contains the fields sent by Flutter when a user registers: nom, prenom, email, password, cin, etc.
+- UserResponse contains the fields returned to the client without the password.
+
+Why it matters:
+- It separates the API contract from the database entity.
+- It avoids exposing sensitive data like passwords.
+- We use validation annotations such as @NotBlank, @Email, @Pattern, @Past to reject invalid data before saving.
+
+2) Controller
+The controller is the entry point for HTTP requests.
+It receives requests from the frontend (Flutter), calls the service, and returns an HTTP response.
+
+Example:
+- AuthController has @RestController and @RequestMapping("/api/auth").
+- The method register() listens to POST /api/auth/register.
+- It receives a RegisterRequest JSON body.
+- It calls clientService.registerClient(request).
+- Then it returns ResponseEntity.status(HttpStatus.CREATED).body(response).
+
+So the controller is the "API door".
+
+3) Service
+The service contains the business logic.
+This is where we implement the real rules of the application.
+
+Example:
+- ClientService.registerClient(request) does the following:
+  - check if email already exists
+  - check if CIN already exists
+  - hash the password using BCrypt
+  - create a Client entity
+  - set isAdmin = false
+  - save the entity
+  - return a UserResponse object
+
+The service is the place for business rules. It keeps the controller simple and clean.
+
+4) Repository
+The repository is the layer that talks to the database.
+It usually extends JpaRepository and gives us ready-made methods like save(), findById(), findAll(), delete(), etc.
+
+Example:
+- ClientRepository extends JpaRepository<Client, Long>
+- It also declares custom methods like:
+  - existsByEmail(String email)
+  - existsByCin(String cin)
+
+These methods are translated by Spring Data JPA into SQL queries automatically.
+
+So the repository is the bridge between Java objects and the database.
+
+5) Entity
+The entity represents a table in the database.
+It is mapped with JPA annotations like @Entity, @Table, @Column, @Id, etc.
+
+Example:
+- Client extends Utilisateur
+- It maps to the client table in MySQL.
+- The fields like nom, email, motDePasse, cin are stored in the database.
+
+6) How they connect together
+Here is the flow for registration:
+
+Flutter sends JSON
+  -> Controller receives JSON in RegisterRequest
+  -> Controller calls ClientService.registerClient(request)
+  -> Service checks business rules and calls Repository
+  -> Repository checks database using existsByEmail() and existsByCin()
+  -> If valid, Service creates a Client entity
+  -> Repository saves it in MySQL
+  -> Service converts the saved entity into UserResponse
+  -> Controller returns the response to Flutter
+
+In short:
+- DTO = data format
+- Controller = HTTP entry point
+- Service = business logic
+- Repository = database access
+- Entity = database table representation
+
+Simple way to remember it:
+- Controller receives requests
+- Service decides what to do
+- Repository saves/reads data
+- Entity is the stored data model
+- DTO is the JSON contract used between backend and client
+
+Example of one full registration request:
+
+1. Flutter sends:
+   {
+     "nom": "Ali",
+     "prenom": "Ben",
+     "email": "ali@example.com",
+     "motDePasse": "12345678",
+     "telephone": "0555555555",
+     "cin": "AB123456",
+     "dateNaissance": "2000-05-20",
+     "adresse": "Algiers"
+   }
+
+2. RegisterRequest receives this JSON.
+3. Controller calls the service.
+4. Service validates and hashes the password.
+5. Repository saves the client.
+6. Backend returns a UserResponse like:
+   {
+     "id": 1,
+     "nom": "Ali",
+     "prenom": "Ben",
+     "email": "ali@example.com",
+     "telephone": "0555555555",
+     "cin": "AB123456",
+     "adresse": "Algiers",
+     "dateCreation": "2026-10-29T21:00:00",
+     "isAdmin": false
+   }
+
+This is the basic architecture of a Spring Boot REST API.
