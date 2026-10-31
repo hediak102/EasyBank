@@ -21,6 +21,19 @@ class RegisterRequest {
 
   Map<String, dynamic> toJson() {
     return {
+      'nom': lastName,
+      'prenom': firstName,
+      'email': email,
+      'motDePasse': password,
+      'telephone': phone,
+      'cin': cin,
+      'dateNaissance': birthDate,
+      'adresse': address,
+    };
+  }
+
+  Map<String, dynamic> toLegacyJson() {
+    return {
       'firstName': firstName,
       'lastName': lastName,
       'email': email,

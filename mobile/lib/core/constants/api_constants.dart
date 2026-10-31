@@ -1,18 +1,25 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class ApiConstants {
-  static const String localhostBaseUrl = 'http://localhost:8081';
-  static const String androidEmulatorBaseUrl = 'http://10.0.2.2:8081';
-  static const String backendUrl = localhostBaseUrl;
-  static const String registerEndpoint = '/api/auth/register';
-  static const String registerPath = registerEndpoint;
+  /// Port du backend Spring Boot (server.port dans application.properties)
+  static const int _port = 8081;
 
+  /// Adresse du backend selon la plateforme :
+  /// - Web (Edge/Chrome)    : localhost
+  /// - Émulateur Android    : 10.0.2.2 (alias du PC hôte)
+  /// - Autres (Windows...)  : localhost
+  ///
+  /// On utilise kIsWeb et defaultTargetPlatform (et pas dart:io Platform),
+  /// car dart:io n'est pas supporté sur le web.
   static String get baseUrl {
-    if (Platform.isAndroid) {
-      return androidEmulatorBaseUrl;
+    if (kIsWeb) return 'http://localhost:$_port';
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:$_port';
     }
-    return localhostBaseUrl;
+    return 'http://localhost:$_port';
   }
 
-  static String get registerUrl => '$baseUrl$registerEndpoint';
+  static const String registerPath = '/api/auth/register';
+
+  static String get registerUrl => '$baseUrl$registerPath';
 }
