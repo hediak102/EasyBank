@@ -107,6 +107,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
+  String? _lettersOnly(String? value, String fieldName) {
+    final message = _required(value, '$fieldName est obligatoire.');
+    if (message != null) return message;
+
+    final text = value!.trim();
+    if (!RegExp(r"^[A-Za-zÀ-ÖØ-öø-ÿ\s'-]+$").hasMatch(text)) {
+      return '$fieldName ne doit contenir que des lettres, espaces, apostrophes ou traits d’union.';
+    }
+    return null;
+  }
+
+  String? _digitsOnlyCin(String? value) {
+    final message = _required(value, 'Le CIN est obligatoire.');
+    if (message != null) return message;
+
+    final text = value!.trim();
+    if (!RegExp(r'^\d+$').hasMatch(text)) {
+      return 'Le CIN ne doit contenir que des chiffres.';
+    }
+    return null;
+  }
+
   InputDecoration _fieldDecoration(String label, {Widget? suffixIcon}) {
     return InputDecoration(
       filled: true,
@@ -190,38 +212,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Votre compte vous attend.',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87,
-                              height: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Demandez un compte courant en DT (Dinar Tunisien).\nUn administrateur examinera votre dossier.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF4B5563),
-                              height: 1.5,
-                            ),
-                          ),
                           const SizedBox(height: 18),
                           TextFormField(
                             controller: _firstNameController,
                             textInputAction: TextInputAction.next,
                             decoration: _fieldDecoration('Prénom'),
-                            validator: (v) => _required(v, 'Le prénom est obligatoire.'),
+                            validator: (v) => _lettersOnly(v, 'Le prénom'),
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _lastNameController,
                             textInputAction: TextInputAction.next,
                             decoration: _fieldDecoration('Nom'),
-                            validator: (v) => _required(v, 'Le nom est obligatoire.'),
+                            validator: (v) => _lettersOnly(v, 'Le nom'),
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
@@ -337,9 +340,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _cinController,
+                            keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.next,
                             decoration: _fieldDecoration('Pièce d’identité'),
-                            validator: (v) => _required(v, 'Le CIN est obligatoire.'),
+                            validator: _digitsOnlyCin,
                           ),
                           const SizedBox(height: 16),
                           Row(
