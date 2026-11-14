@@ -1,0 +1,132 @@
+package com.MonProjet.banque.service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.DemandeCompte;
+import com.MonProjet.banque.Entity.StatutDemande;
+import com.MonProjet.banque.Entity.TypeCompte;
+import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.DemandeCompteRepository;
+import com.MonProjet.banque.dto.DemandeCompteResponse;
+import com.MonProjet.banque.exceptions.DuplicateRessourceException;
+
+@Service
+public class DemandeCompteService {
+    private final ClientRepository clientRepository;
+    private final DemandeCompteRepository demandeRepository;
+    private final Path storageDirectory;
+
+    public DemandeCompteService(
+            ClientRepository clientRepository,
+            DemandeCompteRepository demandeRepository,
+            @Value("${app.private-storage-dir:./private-storage/cin}") String storageDirectory) {
+        this.clientRepository = clientRepository;
+        this.demandeRepository = demandeRepository;
+        this.storageDirectory = Paths.get(storageDirectory).toAbsolutePath().normalize();
+    }
+
+    @Transactional
+    public DemandeCompteResponse create(
+            TypeCompte typeCompte, MultipartFile cinDocument, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new IllegalArgumentException("Vous devez être authentifié pour envoyer une demande.");
+        }
+        if (typeCompte == null) {
+            throw new IllegalArgumentException("Le type de compte est obligatoire.");
+        }
+        validateFile(cinDocument);
+
+        Client client = clientRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Client authentifié introuvable."));
+
+        if (demandeRepository.existsByClientCinAndTypeCompteAndStatut(
+                client.getCin(), typeCompte, StatutDemande.EN_ATTENTE)) {
+            throw new DuplicateRessourceException(
+                    "Une demande de compte de ce type est déjà en attente.");
+        }
+
+        try {
+            Files.createDirectories(storageDirectory);
+            String extension = isPng(cinDocument) ? ".png" : ".jpg";
+            String filename = UUID.randomUUID() + extension;
+            Path target = storageDirectory.resolve(filename).normalize();
+            if (!target.getParent().equals(storageDirectory)) {
+                throw new IOException("Chemin de document invalide.");
+            }
+            cinDocument.transferTo(target);
+
+            DemandeCompte demande = new DemandeCompte();
+            demande.setClient(client);
+            demande.setTypeCompte(typeCompte);
+            demande.setCinDocument(filename);
+            DemandeCompte saved = demandeRepository.save(demande);
+            return DemandeCompteResponse.builder()
+                    .id(saved.getId())
+                    .typeCompte(saved.getTypeCompte())
+                    .statut(saved.getStatut())
+                    .dateCreation(saved.getDateCreation())
+                    .build();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Impossible de sauvegarder le document CIN.", ex);
+        }
+    }
+
+    private void validateFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("La photo de la CIN est obligatoire.");
+        }
+        if (file.getSize() > 5 * 1024 * 1024) {
+            throw new IllegalArgumentException("La photo de la CIN ne doit pas dépasser 5 Mo.");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("La photo de la CIN est illisible.");
+        }
+        boolean jpeg = bytes.length >= 3
+                && (bytes[0] & 0xff) == 0xff
+                && (bytes[1] & 0xff) == 0xd8
+                && (bytes[2] & 0xff) == 0xff;
+        boolean png = bytes.length >= 8
+                && (bytes[0] & 0xff) == 0x89
+                && (bytes[1] & 0xff) == 0x50
+                && (bytes[2] & 0xff) == 0x4e
+                && (bytes[3] & 0xff) == 0x47
+                && (bytes[4] & 0xff) == 0x0d
+                && (bytes[5] & 0xff) == 0x0a
+                && (bytes[6] & 0xff) == 0x1a
+                && (bytes[7] & 0xff) == 0x0a;
+        if (!jpeg && !png) {
+            throw new IllegalArgumentException("La photo de la CIN doit être au format JPG ou PNG.");
+        }
+    }
+
+    private boolean isPng(MultipartFile file) {
+        try {
+            byte[] bytes = file.getBytes();
+            return bytes.length >= 8
+                    && (bytes[0] & 0xff) == 0x89
+                    && (bytes[1] & 0xff) == 0x50
+                    && (bytes[2] & 0xff) == 0x4e
+                    && (bytes[3] & 0xff) == 0x47
+                    && (bytes[4] & 0xff) == 0x0d
+                    && (bytes[5] & 0xff) == 0x0a
+                    && (bytes[6] & 0xff) == 0x1a
+                    && (bytes[7] & 0xff) == 0x0a;
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("La photo de la CIN est illisible.");
+        }
+    }
+}
