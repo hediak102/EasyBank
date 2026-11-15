@@ -23,4 +23,18 @@ class AuthApi {
       body: jsonEncode(request.toJson()),
     );
   }
+
+  Future<http.Response> identify({
+    required String identifier,
+    required String password,
+  }) {
+    final credentials = base64Encode(utf8.encode('$identifier:$password'));
+    return _client.get(
+      Uri.parse('${ApiConstants.baseUrl}/api/auth/me'),
+      headers: {
+        'Authorization': 'Basic $credentials',
+        'Accept': 'application/json',
+      },
+    );
+  }
 }
