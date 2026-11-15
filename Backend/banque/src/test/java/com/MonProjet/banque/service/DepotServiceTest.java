@@ -1,0 +1,139 @@
+package com.MonProjet.banque.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.Compte;
+import com.MonProjet.banque.Entity.StatutTransaction;
+import com.MonProjet.banque.Entity.Transaction;
+import com.MonProjet.banque.Entity.TypeCompte;
+import com.MonProjet.banque.Entity.TypeTransaction;
+import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.CompteRepository;
+import com.MonProjet.banque.Repository.TransactionRepository;
+import com.MonProjet.banque.exceptions.AccesInterditException;
+import com.MonProjet.banque.exceptions.RessourceIntrouvableException;
+
+@ExtendWith(MockitoExtension.class)
+class DepotServiceTest {
+    private static final String EMAIL = "client@example.com";
+    private static final String NUMERO_COMPTE = "123456789012";
+
+    @Mock
+    private ClientRepository clientRepository;
+    @Mock
+    private CompteRepository compteRepository;
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    private DepotService service;
+    private Client client;
+    private Compte compte;
+
+    @BeforeEach
+    void setUp() {
+        service = new DepotService(clientRepository, compteRepository, transactionRepository);
+        client = new Client();
+        client.setEmail(EMAIL);
+        client.setCin("AB123456");
+
+        compte = new Compte();
+        compte.setNCompte(NUMERO_COMPTE);
+        compte.setSolde(new BigDecimal("25.00"));
+        compte.setTypeCompte(TypeCompte.COURANT);
+        compte.setClient(client);
+
+        lenient().when(clientRepository.findByEmail(EMAIL)).thenReturn(Optional.of(client));
+        lenient().when(compteRepository.findByNCompte(NUMERO_COMPTE))
+                .thenReturn(Optional.of(compte));
+        lenient().when(compteRepository.save(any(Compte.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(transactionRepository.save(any(Transaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void validDepositIncreasesBalanceAndCreatesTransaction() {
+        var response = service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.50"));
+
+        assertEquals(new BigDecimal("35.50"), compte.getSolde());
+        assertEquals(new BigDecimal("35.50"), response.getNouveauSolde());
+        assertEquals(TypeTransaction.DEPOT, response.getType());
+        assertEquals(StatutTransaction.VALIDEE, response.getStatut());
+        assertNotNull(response.getReference());
+        assertNotNull(response.getDate());
+
+        var captor = ArgumentCaptor.forClass(Transaction.class);
+        verify(transactionRepository).save(captor.capture());
+        Transaction transaction = captor.getValue();
+        assertEquals(new BigDecimal("10.50"), transaction.getMontant());
+        assertEquals(TypeTransaction.DEPOT, transaction.getType());
+        assertEquals(StatutTransaction.VALIDEE, transaction.getStatut());
+        assertSame(compte, transaction.getCompteDestination());
+        org.junit.jupiter.api.Assertions.assertNull(transaction.getCompteSource());
+    }
+
+    @Test
+    void rejectsZeroAndNegativeAmounts() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("-1.00")));
+
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void rejectsAmountsOverLimitOrWithMoreThanTwoDecimals() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10000.01")));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("1.001")));
+
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void rejectsAccountOwnedByAnotherClient() {
+        Client otherClient = new Client();
+        otherClient.setCin("ZZ987654");
+        compte.setClient(otherClient);
+
+        assertThrows(AccesInterditException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
+
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void rejectsUnknownAccount() {
+        when(compteRepository.findByNCompte(NUMERO_COMPTE)).thenReturn(Optional.empty());
+
+        assertThrows(RessourceIntrouvableException.class,
+                () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
+
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+}
