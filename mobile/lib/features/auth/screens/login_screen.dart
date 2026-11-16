@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/api_constants.dart';
-import '../../account/screens/account_request_screen.dart';
+import '../../home/screens/client_home_screen.dart';
+import '../../transactions/providers/deposit_provider.dart';
 import '../data/login_result.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -33,16 +35,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<LoginResult> _login() async {
     try {
-      final credentials = base64Encode(utf8.encode(
-        '${_identifierController.text.trim()}:${_passwordController.text}',
-      ));
-      final response = await http.get(
-        Uri.parse('${ApiConstants.baseUrl}/api/auth/me'),
-        headers: {
-          'Authorization': 'Basic $credentials',
-          'Accept': 'application/json',
-        },
-      ).timeout(const Duration(seconds: 15));
+      final credentials = base64Encode(
+        utf8.encode(
+          '${_identifierController.text.trim()}:${_passwordController.text}',
+        ),
+      );
+      final response = await http
+          .get(
+            Uri.parse('${ApiConstants.baseUrl}/api/auth/me'),
+            headers: {
+              'Authorization': 'Basic $credentials',
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
@@ -78,10 +84,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (result.role == 'CLIENT') {
+      final email = _identifierController.text.trim();
+      context.read<DepositProvider>().setCredentials(
+        email: email,
+        password: _passwordController.text,
+      );
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => AccountRequestScreen(
-            email: _identifierController.text.trim(),
+          builder: (_) => ClientHomeScreen(
+            email: email,
             password: _passwordController.text,
           ),
         ),
@@ -153,7 +164,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       SegmentedButton<bool>(
                         segments: const [
                           ButtonSegment(value: false, label: Text('Client')),
-                          ButtonSegment(value: true, label: Text('Administrateur')),
+                          ButtonSegment(
+                            value: true,
+                            label: Text('Administrateur'),
+                          ),
                         ],
                         selected: {_isAdmin},
                         onSelectionChanged: (value) {
@@ -170,7 +184,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? TextInputType.text
                             : TextInputType.emailAddress,
                         decoration: _decoration(identifierLabel),
-                        validator: (value) => value == null || value.trim().isEmpty
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
                             ? '$identifierLabel obligatoire.'
                             : null,
                       ),
@@ -180,12 +195,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         obscureText: _hidePassword,
                         decoration: _decoration('Mot de passe').copyWith(
                           suffixIcon: IconButton(
-                            icon: Icon(_hidePassword
-                                ? Icons.visibility_off
-                                : Icons.visibility),
-                            onPressed: () => setState(
-                              () => _hidePassword = !_hidePassword,
+                            icon: Icon(
+                              _hidePassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
                             ),
+                            onPressed: () =>
+                                setState(() => _hidePassword = !_hidePassword),
                           ),
                         ),
                         validator: (value) => value == null || value.isEmpty
@@ -207,13 +223,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           minimumSize: const Size.fromHeight(50),
                         ),
                         child: _loading
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
                             : const Text('Se connecter'),
                       ),
                       if (!_isAdmin) ...[
                         const SizedBox(height: 12),
                         TextButton(
-                          onPressed: () => Navigator.of(context).pushNamed('/register'),
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/register'),
                           child: const Text('Créer un compte'),
                         ),
                       ],
@@ -236,9 +255,7 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Espace administrateur')),
-      body: const Center(
-        child: Text('Connexion administrateur réussie.'),
-      ),
+      body: const Center(child: Text('Connexion administrateur réussie.')),
     );
   }
 }
