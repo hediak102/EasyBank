@@ -1,0 +1,103 @@
+package com.MonProjet.banque.service;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.Compte;
+import com.MonProjet.banque.Entity.StatutTransaction;
+import com.MonProjet.banque.Entity.Transaction;
+import com.MonProjet.banque.Entity.TypeTransaction;
+import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.CompteRepository;
+import com.MonProjet.banque.Repository.TransactionRepository;
+import com.MonProjet.banque.dto.CompteResponse;
+import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.exceptions.AccesInterditException;
+import com.MonProjet.banque.exceptions.RessourceIntrouvableException;
+
+@Service
+public class DepotService {
+    private static final BigDecimal MONTANT_MAXIMAL = new BigDecimal("10000.00");
+
+    private final ClientRepository clientRepository;
+    private final CompteRepository compteRepository;
+    private final TransactionRepository transactionRepository;
+
+    public DepotService(
+            ClientRepository clientRepository,
+            CompteRepository compteRepository,
+            TransactionRepository transactionRepository) {
+        this.clientRepository = clientRepository;
+        this.compteRepository = compteRepository;
+        this.transactionRepository = transactionRepository;
+    }
+
+    @Transactional
+    public DepotResponse deposer(String clientEmail, String nCompte, BigDecimal montant) {
+        validerMontant(montant);
+        Client client = trouverClient(clientEmail);
+        Compte compte = compteRepository.findByNCompte(nCompte)
+                .orElseThrow(() -> new RessourceIntrouvableException("Compte introuvable."));
+
+        if (compte.getClient() == null
+                || !Objects.equals(compte.getClient().getCin(), client.getCin())) {
+            throw new AccesInterditException("Ce compte n'appartient pas au client authentifié.");
+        }
+
+        BigDecimal nouveauSolde = compte.getSolde().add(montant);
+        compte.setSolde(nouveauSolde);
+        Compte compteEnregistre = compteRepository.save(compte);
+
+        Transaction transaction = new Transaction();
+        transaction.setType(TypeTransaction.DEPOT);
+        transaction.setMontant(montant);
+        transaction.setStatut(StatutTransaction.VALIDEE);
+        transaction.setCompteSource(null);
+        transaction.setCompteDestination(compteEnregistre);
+        Transaction transactionEnregistree = transactionRepository.save(transaction);
+
+        return new DepotResponse(
+                transactionEnregistree.getReference(),
+                transactionEnregistree.getType(),
+                transactionEnregistree.getMontant(),
+                compteEnregistre.getSolde(),
+                transactionEnregistree.getDate(),
+                transactionEnregistree.getStatut());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompteResponse> listerComptes(String clientEmail) {
+        Client client = trouverClient(clientEmail);
+        return compteRepository.findByClient(client).stream()
+                .map(compte -> new CompteResponse(
+                        compte.getNCompte(), compte.getTypeCompte(), compte.getSolde()))
+                .toList();
+    }
+
+    private Client trouverClient(String clientEmail) {
+        return clientRepository.findByEmail(clientEmail)
+                .orElseThrow(() -> new AccesInterditException(
+                        "Accès réservé au client authentifié."));
+    }
+
+    private void validerMontant(BigDecimal montant) {
+        if (montant == null) {
+            throw new IllegalArgumentException("Le montant est obligatoire.");
+        }
+        if (montant.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Le montant doit être supérieur à zéro.");
+        }
+        if (montant.scale() > 2) {
+            throw new IllegalArgumentException(
+                    "Le montant doit comporter au maximum deux décimales.");
+        }
+        if (montant.compareTo(MONTANT_MAXIMAL) > 0) {
+            throw new IllegalArgumentException("Le montant ne doit pas dépasser 10000.");
+        }
+    }
+}

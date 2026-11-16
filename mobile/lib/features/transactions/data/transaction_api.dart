@@ -1,0 +1,43 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../../../core/constants/api_constants.dart';
+
+class TransactionApi {
+  final http.Client _client;
+
+  TransactionApi({http.Client? client}) : _client = client ?? http.Client();
+
+  Map<String, String> _headers(String email, String password) {
+    final credentials = base64Encode(utf8.encode('$email:$password'));
+    return {
+      'Authorization': 'Basic $credentials',
+      'Accept': 'application/json',
+      'Content-Type': 'application/json; charset=UTF-8',
+    };
+  }
+
+  Future<http.Response> getComptes({
+    required String email,
+    required String password,
+  }) {
+    return _client.get(
+      Uri.parse('${ApiConstants.baseUrl}/api/client/comptes'),
+      headers: _headers(email, password),
+    );
+  }
+
+  Future<http.Response> deposer({
+    required String email,
+    required String password,
+    required String nCompte,
+    required double montant,
+  }) {
+    return _client.post(
+      Uri.parse('${ApiConstants.baseUrl}/api/client/comptes/$nCompte/depot'),
+      headers: _headers(email, password),
+      body: jsonEncode({'montant': montant}),
+    );
+  }
+}
