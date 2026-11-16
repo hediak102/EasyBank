@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/api_constants.dart';
+import '../../admin/screens/admin_requests_screen.dart';
 import '../../home/screens/client_home_screen.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../data/login_result.dart';
@@ -99,7 +100,12 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } else {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AdminHomeScreen()),
+        MaterialPageRoute(
+          builder: (_) => AdminRequestsScreen(
+            identifier: _identifierController.text.trim(),
+            password: _passwordController.text,
+          ),
+        ),
       );
     }
   }
@@ -118,7 +124,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final identifierLabel = _isAdmin ? 'Matricule' : 'Adresse e-mail';
+    final identifierLabel = _isAdmin
+        ? 'Adresse e-mail ou matricule'
+        : 'Adresse e-mail';
     return Scaffold(
       backgroundColor: const Color(0xFF0E8A5D),
       body: SafeArea(
@@ -244,18 +252,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class AdminHomeScreen extends StatelessWidget {
-  const AdminHomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Espace administrateur')),
-      body: const Center(child: Text('Connexion administrateur réussie.')),
     );
   }
 }

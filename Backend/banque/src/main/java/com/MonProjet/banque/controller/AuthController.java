@@ -45,7 +45,7 @@ public class AuthController {
         if (client.isPresent()) {
             var value = client.get();
             return ResponseEntity.ok(LoginResponse.builder()
-                    .role("CLIENT")
+                    .role(value.isAdmin() ? "ADMIN" : "CLIENT")
                     .identifiant(value.getEmail())
                     .nom(value.getNom())
                     .prenom(value.getPrenom())

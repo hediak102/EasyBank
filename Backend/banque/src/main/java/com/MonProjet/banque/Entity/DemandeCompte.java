@@ -57,5 +57,6 @@ public class DemandeCompte {
     public String getCinDocument() { return cinDocument; }
     public void setCinDocument(String cinDocument) { this.cinDocument = cinDocument; }
     public StatutDemande getStatut() { return statut; }
+    public void setStatut(StatutDemande statut) { this.statut = statut; }
     public LocalDateTime getDateCreation() { return dateCreation; }
 }

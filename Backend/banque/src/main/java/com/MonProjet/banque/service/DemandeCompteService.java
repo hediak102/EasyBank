@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -13,27 +14,88 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.Compte;
 import com.MonProjet.banque.Entity.DemandeCompte;
 import com.MonProjet.banque.Entity.StatutDemande;
 import com.MonProjet.banque.Entity.TypeCompte;
 import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.DemandeCompteRepository;
+import com.MonProjet.banque.dto.AdminDemandeCompteResponse;
 import com.MonProjet.banque.dto.DemandeCompteResponse;
 import com.MonProjet.banque.exceptions.DuplicateRessourceException;
+import com.MonProjet.banque.exceptions.RessourceIntrouvableException;
 
 @Service
 public class DemandeCompteService {
     private final ClientRepository clientRepository;
     private final DemandeCompteRepository demandeRepository;
+    private final CompteRepository compteRepository;
     private final Path storageDirectory;
 
     public DemandeCompteService(
             ClientRepository clientRepository,
             DemandeCompteRepository demandeRepository,
+            CompteRepository compteRepository,
             @Value("${app.private-storage-dir:./private-storage/cin}") String storageDirectory) {
         this.clientRepository = clientRepository;
         this.demandeRepository = demandeRepository;
+        this.compteRepository = compteRepository;
         this.storageDirectory = Paths.get(storageDirectory).toAbsolutePath().normalize();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminDemandeCompteResponse> listerDemandes() {
+        return demandeRepository.findAllByOrderByDateCreationDesc().stream()
+                .map(AdminDemandeCompteResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] lireDocument(Long id) {
+        DemandeCompte demande = trouverDemande(id);
+        Path document = storageDirectory.resolve(demande.getCinDocument()).normalize();
+        if (!document.getParent().equals(storageDirectory)) {
+            throw new IllegalStateException("Chemin de document invalide.");
+        }
+        try {
+            return Files.readAllBytes(document);
+        } catch (IOException ex) {
+            throw new RessourceIntrouvableException("Document de la demande introuvable.");
+        }
+    }
+
+    @Transactional
+    public AdminDemandeCompteResponse approuver(Long id) {
+        DemandeCompte demande = trouverDemande(id);
+        verifierDemandeEnAttente(demande);
+
+        Compte compte = new Compte();
+        compte.setClient(demande.getClient());
+        compte.setTypeCompte(demande.getTypeCompte());
+        compteRepository.save(compte);
+
+        demande.setStatut(StatutDemande.VALIDEE);
+        return AdminDemandeCompteResponse.from(demandeRepository.save(demande));
+    }
+
+    @Transactional
+    public AdminDemandeCompteResponse refuser(Long id) {
+        DemandeCompte demande = trouverDemande(id);
+        verifierDemandeEnAttente(demande);
+        demande.setStatut(StatutDemande.REFUSEE);
+        return AdminDemandeCompteResponse.from(demandeRepository.save(demande));
+    }
+
+    private DemandeCompte trouverDemande(Long id) {
+        return demandeRepository.findById(id)
+                .orElseThrow(() -> new RessourceIntrouvableException("Demande introuvable."));
+    }
+
+    private void verifierDemandeEnAttente(DemandeCompte demande) {
+        if (demande.getStatut() != StatutDemande.EN_ATTENTE) {
+            throw new IllegalArgumentException("Cette demande a déjà été examinée.");
+        }
     }
 
     @Transactional

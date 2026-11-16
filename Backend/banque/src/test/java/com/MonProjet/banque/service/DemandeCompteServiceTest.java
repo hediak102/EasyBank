@@ -22,10 +22,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 
 import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.Compte;
 import com.MonProjet.banque.Entity.DemandeCompte;
 import com.MonProjet.banque.Entity.StatutDemande;
 import com.MonProjet.banque.Entity.TypeCompte;
 import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.DemandeCompteRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +38,9 @@ class DemandeCompteServiceTest {
     @Mock
     private DemandeCompteRepository demandeRepository;
 
+    @Mock
+    private CompteRepository compteRepository;
+
     private Path storage;
     private DemandeCompteService service;
     private Client client;
@@ -44,7 +49,8 @@ class DemandeCompteServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         storage = Files.createTempDirectory("easybank-cin-test");
-        service = new DemandeCompteService(clientRepository, demandeRepository, storage.toString());
+        service = new DemandeCompteService(
+                clientRepository, demandeRepository, compteRepository, storage.toString());
         client = new Client();
         client.setCin("AB123456");
         client.setEmail("client@example.com");
@@ -136,5 +142,31 @@ class DemandeCompteServiceTest {
 
         assertThrows(RuntimeException.class,
                 () -> service.create(TypeCompte.COURANT, file, null));
+    }
+
+    @Test
+    void approvingPendingRequestOpensAccountAndUpdatesStatus() {
+        var demande = new DemandeCompte();
+        demande.setClient(client);
+        demande.setTypeCompte(TypeCompte.EPARGNE);
+        when(demandeRepository.findById(42L)).thenReturn(java.util.Optional.of(demande));
+
+        service.approuver(42L);
+
+        var captor = ArgumentCaptor.forClass(Compte.class);
+        verify(compteRepository).save(captor.capture());
+        org.junit.jupiter.api.Assertions.assertSame(client, captor.getValue().getClient());
+        org.junit.jupiter.api.Assertions.assertEquals(TypeCompte.EPARGNE, captor.getValue().getTypeCompte());
+        org.junit.jupiter.api.Assertions.assertEquals(StatutDemande.VALIDEE, demande.getStatut());
+    }
+
+    @Test
+    void cannotApproveAnAlreadyReviewedRequest() {
+        var demande = new DemandeCompte();
+        demande.setStatut(StatutDemande.REFUSEE);
+        when(demandeRepository.findById(42L)).thenReturn(java.util.Optional.of(demande));
+
+        assertThrows(IllegalArgumentException.class, () -> service.approuver(42L));
+        verify(compteRepository, never()).save(any(Compte.class));
     }
 }

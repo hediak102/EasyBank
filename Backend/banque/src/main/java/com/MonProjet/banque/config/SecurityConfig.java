@@ -33,7 +33,7 @@ public class SecurityConfig {
                 return org.springframework.security.core.userdetails.User
                         .withUsername(value.getEmail())
                         .password(value.getMotDePasse())
-                        .roles("CLIENT")
+                        .roles(value.isAdmin() ? "ADMIN" : "CLIENT")
                         .build();
             }
 
@@ -57,6 +57,7 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/register").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()   
             )
             .httpBasic(Customizer.withDefaults());
