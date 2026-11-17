@@ -38,6 +38,40 @@ void main() {
     expect(find.text('2 230,50 DT'), findsOneWidget);
     expect(find.text('Déposer'), findsOneWidget);
   });
+
+  testWidgets('affiche les détails du compte sélectionné', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final provider = DepositProvider(repository: _FakeTransactionRepository());
+    provider.setCredentials(email: 'client@example.com', password: 'secret');
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: const MaterialApp(home: ClientHomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final savingsAccount = find.text('Compte épargne');
+    await tester.tap(savingsAccount);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Détails du compte'), findsOneWidget);
+    expect(find.text('87654321'), findsOneWidget);
+    expect(find.text('Solde disponible'), findsOneWidget);
+
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Solde du compte ••••4321'), findsOneWidget);
+    expect(find.text('980,00 DT'), findsNWidgets(2));
+    expect(find.text('2 230,50 DT'), findsNothing);
+  });
 }
 
 class _FakeTransactionRepository extends TransactionRepository {

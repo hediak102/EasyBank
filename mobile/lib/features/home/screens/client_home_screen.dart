@@ -22,6 +22,7 @@ class ClientHomeScreen extends StatefulWidget {
 class _ClientHomeScreenState extends State<ClientHomeScreen> {
   final _accountsKey = GlobalKey();
   bool _balanceVisible = true;
+  String? _selectedAccountNumber;
 
   @override
   void initState() {
@@ -92,6 +93,66 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
   }
 
+  void _showAccountDetails(Compte compte) {
+    setState(() => _selectedAccountNumber = compte.nCompte);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.greyText.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Détails du compte',
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                  color: AppColors.text,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _AccountDetailRow(
+                label: 'Type de compte',
+                value: _accountTypeLabel(compte.typeCompte),
+              ),
+              _AccountDetailRow(
+                label: 'Numéro de compte',
+                value: compte.nCompte,
+              ),
+              _AccountDetailRow(
+                label: 'Solde disponible',
+                value: _formatAmount(compte.solde),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('Fermer'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String get _clientName {
     final emailName = widget.email?.split('@').first.trim();
     if (emailName == null || emailName.isEmpty) return 'Bienvenue';
@@ -112,6 +173,15 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     return '$grouped,${parts[1]} DT';
   }
 
+  String _balanceLabel(Compte? compte) {
+    if (compte == null) return 'Solde total disponible';
+    final number = compte.nCompte;
+    final lastFour = number.length <= 4
+        ? number
+        : number.substring(number.length - 4);
+    return 'Solde du compte ••••$lastFour';
+  }
+
   @override
   Widget build(BuildContext context) {
     final canRequestAccount = widget.email != null && widget.password != null;
@@ -128,6 +198,13 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                   0,
                   (total, compte) => total + compte.solde,
                 );
+                Compte? selectedAccount;
+                for (final compte in provider.comptes) {
+                  if (compte.nCompte == _selectedAccountNumber) {
+                    selectedAccount = compte;
+                    break;
+                  }
+                }
 
                 return RefreshIndicator(
                   color: AppColors.darkGreen,
@@ -156,7 +233,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                       ),
                       const SizedBox(height: 18),
                       _BalanceCard(
-                        amount: provider.comptes.isEmpty
+                        label: _balanceLabel(selectedAccount),
+                        amount: selectedAccount != null
+                            ? _formatAmount(selectedAccount.solde)
+                            : provider.comptes.isEmpty
                             ? '—'
                             : _formatAmount(totalBalance),
                         isVisible: _balanceVisible,
@@ -267,6 +347,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                             compte: compte,
                             isBalanceVisible: _balanceVisible,
                             formatAmount: _formatAmount,
+                            onTap: () => _showAccountDetails(compte),
                           ),
                           const SizedBox(height: 10),
                         ],
@@ -345,6 +426,7 @@ class _Header extends StatelessWidget {
 }
 
 class _BalanceCard extends StatelessWidget {
+  final String label;
   final String amount;
   final bool isVisible;
   final bool isLoading;
@@ -352,6 +434,7 @@ class _BalanceCard extends StatelessWidget {
   final VoidCallback onToggleVisibility;
 
   const _BalanceCard({
+    required this.label,
     required this.amount,
     required this.isVisible,
     required this.isLoading,
@@ -383,10 +466,10 @@ class _BalanceCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Solde total disponible',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  label,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ),
               IconButton(
@@ -516,18 +599,14 @@ class _AccountCard extends StatelessWidget {
   final Compte compte;
   final bool isBalanceVisible;
   final String Function(double) formatAmount;
+  final VoidCallback onTap;
 
   const _AccountCard({
     required this.compte,
     required this.isBalanceVisible,
     required this.formatAmount,
+    required this.onTap,
   });
-
-  String get _accountType => switch (compte.typeCompte) {
-    'COURANT' => 'Compte courant',
-    'EPARGNE' => 'Compte épargne',
-    _ => compte.typeCompte,
-  };
 
   String get _maskedNumber {
     final visibleDigits = compte.nCompte.length <= 4
@@ -542,63 +621,109 @@ class _AccountCard extends StatelessWidget {
       color: Colors.white,
       elevation: 0.5,
       shadowColor: AppColors.cardShadow,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppColors.lightGreen,
-                borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.lightGreen,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.account_balance_outlined,
+                  color: AppColors.darkGreen,
+                  size: 21,
+                ),
               ),
-              child: const Icon(
-                Icons.account_balance_outlined,
-                color: AppColors.darkGreen,
-                size: 21,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _accountType,
-                    style: const TextStyle(
-                      color: AppColors.text,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _accountTypeLabel(compte.typeCompte),
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _maskedNumber,
-                    style: const TextStyle(
-                      color: AppColors.greyText,
-                      fontSize: 12,
-                      letterSpacing: 0.3,
+                    const SizedBox(height: 4),
+                    Text(
+                      _maskedNumber,
+                      style: const TextStyle(
+                        color: AppColors.greyText,
+                        fontSize: 12,
+                        letterSpacing: 0.3,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              isBalanceVisible ? formatAmount(compte.solde) : '••••••',
-              style: const TextStyle(
-                color: AppColors.darkGreen,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
+              const SizedBox(width: 8),
+              Text(
+                isBalanceVisible ? formatAmount(compte.solde) : '••••••',
+                style: const TextStyle(
+                  color: AppColors.darkGreen,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+class _AccountDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _AccountDetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.greyText),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: AppColors.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _accountTypeLabel(String typeCompte) => switch (typeCompte) {
+  'COURANT' => 'Compte courant',
+  'EPARGNE' => 'Compte épargne',
+  _ => typeCompte,
+};
 
 class _LoadError extends StatelessWidget {
   final String message;

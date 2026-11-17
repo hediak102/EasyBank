@@ -53,7 +53,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (response.statusCode == 200) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
-        return LoginResult.success(body['role'].toString());
+        if (body is! Map<String, dynamic> ||
+            (body['role'] != 'CLIENT' && body['role'] != 'ADMIN')) {
+          return LoginResult.failure(
+            'Le serveur a renvoyé un rôle utilisateur invalide.',
+          );
+        }
+        return LoginResult.success(body['role'] as String);
       }
       if (response.statusCode == 401) {
         return LoginResult.failure('Identifiant ou mot de passe incorrect.');
@@ -81,6 +87,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!result.isSuccess) {
       setState(() => _errorMessage = result.message);
+      return;
+    }
+
+    final expectedRole = _isAdmin ? 'ADMIN' : 'CLIENT';
+    if (result.role != expectedRole) {
+      setState(
+        () => _errorMessage = _isAdmin
+            ? 'Ce compte n’est pas administrateur.'
+            : 'Ce compte est administrateur. Sélectionnez Administrateur.',
+      );
       return;
     }
 
