@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'login_screen.dart';
 import '../data/models/register_request.dart';
 import '../providers/auth_provider.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -99,6 +100,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (_) => false,
+      );
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       );
     }
   }
