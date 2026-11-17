@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +30,7 @@ import com.MonProjet.banque.Entity.TypeTransaction;
 import com.MonProjet.banque.Repository.ClientRepository;
 import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.TransactionRepository;
+import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.exceptions.AccesInterditException;
 import com.MonProjet.banque.exceptions.RessourceIntrouvableException;
 
@@ -133,6 +135,66 @@ class DepotServiceTest {
         assertThrows(RessourceIntrouvableException.class,
                 () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
 
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void verifiesDestinationAccountExistence() {
+        service.verifierCompteDestination(NUMERO_COMPTE);
+
+        when(compteRepository.findByNCompte("999999999999")).thenReturn(Optional.empty());
+
+        assertThrows(RessourceIntrouvableException.class,
+                () -> service.verifierCompteDestination("999999999999"));
+    }
+
+    @Test
+    void validTransferMovesMoneyAndCreatesTransaction() {
+        Compte destination = new Compte();
+        destination.setNCompte("210987654321");
+        destination.setSolde(new BigDecimal("5.00"));
+        destination.setTypeCompte(TypeCompte.EPARGNE);
+        destination.setClient(new Client());
+        when(compteRepository.findByNCompte(destination.getNCompte()))
+                .thenReturn(Optional.of(destination));
+
+        var request = new TransfertRequest();
+        request.setNCompteDestination(destination.getNCompte());
+        request.setMontant(new BigDecimal("10.50"));
+        request.setMotif("Aide familiale");
+
+        var response = service.transferer(EMAIL, NUMERO_COMPTE, request);
+
+        assertEquals(new BigDecimal("14.50"), compte.getSolde());
+        assertEquals(new BigDecimal("15.50"), destination.getSolde());
+        assertEquals(new BigDecimal("14.50"), response.getNouveauSolde());
+        assertEquals(TypeTransaction.TRANSFERT, response.getType());
+        assertEquals("Aide familiale", response.getMotif());
+        assertEquals(destination.getNCompte(), response.getCompteDestination());
+        verify(compteRepository, times(2)).save(any(Compte.class));
+
+        var captor = ArgumentCaptor.forClass(Transaction.class);
+        verify(transactionRepository).save(captor.capture());
+        assertSame(compte, captor.getValue().getCompteSource());
+        assertSame(destination, captor.getValue().getCompteDestination());
+    }
+
+    @Test
+    void rejectsTransferWhenBalanceIsInsufficient() {
+        Compte destination = new Compte();
+        destination.setNCompte("210987654321");
+        destination.setSolde(BigDecimal.ZERO);
+        when(compteRepository.findByNCompte(destination.getNCompte()))
+                .thenReturn(Optional.of(destination));
+
+        var request = new TransfertRequest();
+        request.setNCompteDestination(destination.getNCompte());
+        request.setMontant(new BigDecimal("25.01"));
+        request.setMotif("Paiement");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.transferer(EMAIL, NUMERO_COMPTE, request));
         verify(compteRepository, never()).save(any(Compte.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
     }

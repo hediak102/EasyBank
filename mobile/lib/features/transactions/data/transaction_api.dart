@@ -40,4 +40,38 @@ class TransactionApi {
       body: jsonEncode({'montant': montant}),
     );
   }
+
+  Future<http.Response> verifierCompteDestination({
+    required String email,
+    required String password,
+    required String nCompteDestination,
+  }) {
+    return _client.get(
+      Uri.parse(
+        '${ApiConstants.baseUrl}/api/client/comptes/$nCompteDestination/verification',
+      ),
+      headers: _headers(email, password),
+    );
+  }
+
+  Future<http.Response> transferer({
+    required String email,
+    required String password,
+    required String nCompteSource,
+    required String nCompteDestination,
+    required double montant,
+    required String motif,
+  }) {
+    return _client.post(
+      Uri.parse(
+        '${ApiConstants.baseUrl}/api/client/comptes/$nCompteSource/transfert',
+      ),
+      headers: _headers(email, password),
+      body: jsonEncode({
+        'nCompteDestination': nCompteDestination,
+        'montant': montant,
+        'motif': motif,
+      }),
+    );
+  }
 }

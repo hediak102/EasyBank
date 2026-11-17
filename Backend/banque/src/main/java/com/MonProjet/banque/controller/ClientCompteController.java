@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotRequest;
 import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.dto.TransfertRequest;
+import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.service.DepotService;
 
 @RestController
@@ -33,6 +35,13 @@ public class ClientCompteController {
         return depotService.listerComptes(authentication.getName());
     }
 
+    @GetMapping("/{nCompteDestination}/verification")
+    public ResponseEntity<Void> verifierCompteDestination(
+            @PathVariable String nCompteDestination) {
+        depotService.verifierCompteDestination(nCompteDestination);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{nCompte}/depot")
     public ResponseEntity<DepotResponse> deposer(
             @PathVariable String nCompte,
@@ -40,6 +49,16 @@ public class ClientCompteController {
             Authentication authentication) {
         DepotResponse response =
                 depotService.deposer(authentication.getName(), nCompte, request.getMontant());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/{nCompteSource}/transfert")
+    public ResponseEntity<TransfertResponse> transferer(
+            @PathVariable String nCompteSource,
+            @Valid @RequestBody TransfertRequest request,
+            Authentication authentication) {
+        TransfertResponse response = depotService.transferer(
+                authentication.getName(), nCompteSource, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

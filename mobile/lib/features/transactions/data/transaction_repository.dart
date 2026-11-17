@@ -5,13 +5,13 @@ import 'package:http/http.dart' as http;
 
 import 'models/compte.dart';
 import 'models/depot_response.dart';
+import 'models/transfert_response.dart';
 import 'transaction_api.dart';
 
 class TransactionRepository {
   final TransactionApi _api;
 
-  TransactionRepository({TransactionApi? api})
-      : _api = api ?? TransactionApi();
+  TransactionRepository({TransactionApi? api}) : _api = api ?? TransactionApi();
 
   Future<List<Compte>> loadComptes({
     required String email,
@@ -52,6 +52,57 @@ class TransactionRepository {
       return DepotResponse.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
+    } on TimeoutException {
+      throw const TransactionException('Cannot reach the server');
+    } on http.ClientException {
+      throw const TransactionException('Cannot reach the server');
+    }
+  }
+
+  Future<TransfertResponse> transferer({
+    required String email,
+    required String password,
+    required String nCompteSource,
+    required String nCompteDestination,
+    required double montant,
+    required String motif,
+  }) async {
+    try {
+      final response = await _api
+          .transferer(
+            email: email,
+            password: password,
+            nCompteSource: nCompteSource,
+            nCompteDestination: nCompteDestination,
+            montant: montant,
+            motif: motif,
+          )
+          .timeout(const Duration(seconds: 10));
+      _checkResponse(response);
+      return TransfertResponse.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    } on TimeoutException {
+      throw const TransactionException('Cannot reach the server');
+    } on http.ClientException {
+      throw const TransactionException('Cannot reach the server');
+    }
+  }
+
+  Future<void> verifierCompteDestination({
+    required String email,
+    required String password,
+    required String nCompteDestination,
+  }) async {
+    try {
+      final response = await _api
+          .verifierCompteDestination(
+            email: email,
+            password: password,
+            nCompteDestination: nCompteDestination,
+          )
+          .timeout(const Duration(seconds: 10));
+      _checkResponse(response);
     } on TimeoutException {
       throw const TransactionException('Cannot reach the server');
     } on http.ClientException {

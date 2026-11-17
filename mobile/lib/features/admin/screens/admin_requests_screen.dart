@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../auth/screens/login_screen.dart';
+import '../../transactions/providers/deposit_provider.dart';
 import '../data/admin_request.dart';
 import '../data/admin_request_api.dart';
 
@@ -66,6 +69,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       _loading = false;
       _error = message;
     });
+  }
+
+  void _logout() {
+    context.read<DepositProvider>().clearSession();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
   }
 
   Future<void> _openRequest(AdminRequest request) async {
@@ -131,6 +142,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         tooltip: 'Actualiser les demandes',
                         onPressed: _loading ? null : _loadRequests,
                         icon: const Icon(Icons.refresh, color: AppColors.text),
+                      ),
+                      IconButton(
+                        tooltip: 'Se déconnecter',
+                        onPressed: _logout,
+                        icon: const Icon(Icons.logout, color: AppColors.text),
                       ),
                     ],
                   ),
