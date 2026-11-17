@@ -17,6 +17,8 @@ import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.TransactionRepository;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.dto.TransfertRequest;
+import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.exceptions.AccesInterditException;
 import com.MonProjet.banque.exceptions.RessourceIntrouvableException;
 
@@ -77,6 +79,62 @@ public class DepotService {
                 .map(compte -> new CompteResponse(
                         compte.getNCompte(), compte.getTypeCompte(), compte.getSolde()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public void verifierCompteDestination(String nCompteDestination) {
+        compteRepository.findByNCompte(nCompteDestination)
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Compte destinataire introuvable."));
+    }
+
+    @Transactional
+    public TransfertResponse transferer(
+            String clientEmail, String nCompteSource, TransfertRequest request) {
+        validerMontant(request.getMontant());
+        Client client = trouverClient(clientEmail);
+        Compte source = compteRepository.findByNCompte(nCompteSource)
+                .orElseThrow(() -> new RessourceIntrouvableException("Compte source introuvable."));
+
+        if (source.getClient() == null
+                || !Objects.equals(source.getClient().getCin(), client.getCin())) {
+            throw new AccesInterditException("Le compte source n'appartient pas au client authentifié.");
+        }
+
+        if (nCompteSource.equals(request.getNCompteDestination())) {
+            throw new IllegalArgumentException("Le compte destinataire doit être différent du compte source.");
+        }
+
+        Compte destination = compteRepository.findByNCompte(request.getNCompteDestination())
+                .orElseThrow(() -> new RessourceIntrouvableException("Compte destinataire introuvable."));
+
+        if (source.getSolde().compareTo(request.getMontant()) < 0) {
+            throw new IllegalArgumentException("Solde insuffisant pour effectuer le transfert.");
+        }
+
+        source.setSolde(source.getSolde().subtract(request.getMontant()));
+        destination.setSolde(destination.getSolde().add(request.getMontant()));
+        Compte sourceEnregistre = compteRepository.save(source);
+        compteRepository.save(destination);
+
+        Transaction transaction = new Transaction();
+        transaction.setType(TypeTransaction.TRANSFERT);
+        transaction.setMontant(request.getMontant());
+        transaction.setMotif(request.getMotif() == null ? "" : request.getMotif().trim());
+        transaction.setStatut(StatutTransaction.VALIDEE);
+        transaction.setCompteSource(sourceEnregistre);
+        transaction.setCompteDestination(destination);
+        Transaction transactionEnregistree = transactionRepository.save(transaction);
+
+        return new TransfertResponse(
+                transactionEnregistree.getReference(),
+                transactionEnregistree.getType(),
+                transactionEnregistree.getMontant(),
+                transactionEnregistree.getMotif(),
+                sourceEnregistre.getSolde(),
+                destination.getNCompte(),
+                transactionEnregistree.getDate(),
+                transactionEnregistree.getStatut());
     }
 
     private Client trouverClient(String clientEmail) {

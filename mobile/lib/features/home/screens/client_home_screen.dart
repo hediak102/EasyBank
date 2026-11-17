@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../account/screens/account_request_screen.dart';
+import '../../auth/screens/login_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../../transactions/screens/deposit_screen.dart';
+import '../../transactions/screens/transfer_screen.dart';
 
 class ClientHomeScreen extends StatefulWidget {
   final String? email;
@@ -41,17 +43,43 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     }
   }
 
-  void _openAccountRequest() {
+  Future<void> _openTransfer() async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => TransferScreen(email: widget.email)),
+    );
+    if (updated == true && mounted) {
+      await _loadComptes();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transfert effectué avec succès.')),
+      );
+    }
+  }
+
+  void _logout() {
+    context.read<DepositProvider>().clearSession();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
+  Future<void> _openAccountRequest() async {
     final email = widget.email;
     final password = widget.password;
     if (email == null || password == null) return;
 
-    Navigator.push(
+    final submitted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => AccountRequestScreen(email: email, password: password),
       ),
     );
+    if (submitted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Demande envoyée avec succès.')),
+      );
+    }
   }
 
   Future<void> _showAccounts() async {
@@ -108,7 +136,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                     children: [
-                      _Header(onRefresh: _loadComptes),
+                      _Header(onRefresh: _loadComptes, onLogout: _logout),
                       const SizedBox(height: 28),
                       const Text(
                         'Bonjour,',
@@ -140,33 +168,43 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         },
                       ),
                       const SizedBox(height: 18),
-                      Row(
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
                         children: [
-                          Expanded(
+                          SizedBox(
+                            width: 118,
                             child: _QuickAction(
                               icon: Icons.account_balance_wallet_outlined,
                               label: 'Comptes',
                               onTap: _showAccounts,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
+                          SizedBox(
+                            width: 118,
                             child: _QuickAction(
                               icon: Icons.add,
                               label: 'Déposer',
                               onTap: _openDeposit,
                             ),
                           ),
-                          if (canRequestAccount) ...[
-                            const SizedBox(width: 12),
-                            Expanded(
+                          SizedBox(
+                            width: 118,
+                            child: _QuickAction(
+                              icon: Icons.send_outlined,
+                              label: 'Envoyer',
+                              onTap: _openTransfer,
+                            ),
+                          ),
+                          if (canRequestAccount)
+                            SizedBox(
+                              width: 118,
                               child: _QuickAction(
                                 icon: Icons.add_card_outlined,
                                 label: 'Nouveau',
                                 onTap: _openAccountRequest,
                               ),
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 28),
@@ -260,8 +298,9 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
 class _Header extends StatelessWidget {
   final VoidCallback onRefresh;
+  final VoidCallback onLogout;
 
-  const _Header({required this.onRefresh});
+  const _Header({required this.onRefresh, required this.onLogout});
 
   @override
   Widget build(BuildContext context) {
@@ -294,6 +333,11 @@ class _Header extends StatelessWidget {
           tooltip: 'Actualiser les comptes',
           onPressed: onRefresh,
           icon: const Icon(Icons.refresh, color: AppColors.text),
+        ),
+        IconButton(
+          tooltip: 'Se déconnecter',
+          onPressed: onLogout,
+          icon: const Icon(Icons.logout, color: AppColors.text),
         ),
       ],
     );

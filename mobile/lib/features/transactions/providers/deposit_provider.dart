@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/compte.dart';
 import '../data/models/depot_response.dart';
+import '../data/models/transfert_response.dart';
 import '../data/transaction_repository.dart';
 
 class DepositProvider extends ChangeNotifier {
@@ -14,7 +15,7 @@ class DepositProvider extends ChangeNotifier {
   List<Compte> _comptes = [];
 
   DepositProvider({TransactionRepository? repository})
-      : _repository = repository ?? TransactionRepository();
+    : _repository = repository ?? TransactionRepository();
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -24,6 +25,14 @@ class DepositProvider extends ChangeNotifier {
   void setCredentials({required String email, required String password}) {
     _email = email;
     _password = password;
+  }
+
+  void clearSession() {
+    _email = null;
+    _password = null;
+    _comptes = [];
+    _errorMessage = null;
+    notifyListeners();
   }
 
   void clearError() {
@@ -65,6 +74,54 @@ class DepositProvider extends ChangeNotifier {
     } on TransactionException catch (error) {
       _errorMessage = error.message;
       return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<TransfertResponse?> transferer({
+    required String nCompteSource,
+    required String nCompteDestination,
+    required double montant,
+    required String motif,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final response = await _repository.transferer(
+        email: _requiredEmail,
+        password: _requiredPassword,
+        nCompteSource: nCompteSource,
+        nCompteDestination: nCompteDestination,
+        montant: montant,
+        motif: motif,
+      );
+      return response;
+    } on TransactionException catch (error) {
+      _errorMessage = error.message;
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> verifierCompteDestination(String nCompteDestination) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _repository.verifierCompteDestination(
+        email: _requiredEmail,
+        password: _requiredPassword,
+        nCompteDestination: nCompteDestination,
+      );
+      return true;
+    } on TransactionException catch (error) {
+      _errorMessage = error.message;
+      return false;
     } finally {
       _isLoading = false;
       notifyListeners();

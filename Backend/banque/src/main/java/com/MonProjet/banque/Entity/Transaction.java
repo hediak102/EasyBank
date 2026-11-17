@@ -33,6 +33,9 @@ public class Transaction {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal montant;
 
+    @Column(length = 255)
+    private String motif;
+
     @Column(name = "date_transaction", nullable = false, updatable = false)
     private LocalDateTime date = LocalDateTime.now();
 
@@ -65,6 +68,8 @@ public class Transaction {
     public void setType(TypeTransaction type) { this.type = type; }
     public BigDecimal getMontant() { return montant; }
     public void setMontant(BigDecimal montant) { this.montant = montant; }
+    public String getMotif() { return motif; }
+    public void setMotif(String motif) { this.motif = motif; }
     public LocalDateTime getDate() { return date; }
     public void setDate(LocalDateTime date) { this.date = date; }
     public StatutTransaction getStatut() { return statut; }

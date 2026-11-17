@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'login_screen.dart';
 import '../data/models/register_request.dart';
 import '../providers/auth_provider.dart';
 import 'login_screen.dart';
@@ -55,7 +56,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _two(int n) => n.toString().padLeft(2, '0');
 
   /// Format affiché à l'utilisateur : jj/mm/aaaa
-  String _displayDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+  String _displayDate(DateTime d) =>
+      '${_two(d.day)}/${_two(d.month)}/${d.year}';
 
   /// Format envoyé au backend (LocalDate Java) : aaaa-mm-jj
   String _apiDate(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
@@ -95,8 +97,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(provider.successMessage ?? 'Inscription réussie')),
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
       );
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
@@ -200,8 +203,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               IconButton(
                                 splashRadius: 22,
                                 padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.arrow_back, color: Colors.black87),
-                                onPressed: () => Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.arrow_back,
+                                  color: Colors.black87,
+                                ),
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
                               ),
                               const SizedBox(width: 4),
                               const Text(
@@ -238,7 +245,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               if (value == null || value.trim().isEmpty) {
                                 return "L'email est obligatoire.";
                               }
-                              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
+                              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                  .hasMatch(value.trim())) {
                                 return 'Email invalide.';
                               }
                               return null;
@@ -252,8 +260,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             decoration: _fieldDecoration(
                               'Mot de passe',
                               suffixIcon: IconButton(
-                                icon: Icon(_hidePassword ? Icons.visibility_off : Icons.visibility),
-                                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                                icon: Icon(
+                                  _hidePassword
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () => setState(
+                                  () => _hidePassword = !_hidePassword,
+                                ),
                               ),
                             ),
                             validator: (value) {
@@ -274,9 +288,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             decoration: _fieldDecoration(
                               'Confirmer le mot de passe',
                               suffixIcon: IconButton(
-                                icon: Icon(_hideConfirmPassword ? Icons.visibility_off : Icons.visibility),
+                                icon: Icon(
+                                  _hideConfirmPassword
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
                                 onPressed: () => setState(
-                                    () => _hideConfirmPassword = !_hideConfirmPassword),
+                                  () => _hideConfirmPassword =
+                                      !_hideConfirmPassword,
+                                ),
                               ),
                             ),
                             validator: (value) {
@@ -302,7 +322,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     child: InputDecorator(
                                       decoration: _fieldDecoration(
                                         'Date de naissance',
-                                        suffixIcon: const Icon(Icons.calendar_today, color: Colors.grey),
+                                        suffixIcon: const Icon(
+                                          Icons.calendar_today,
+                                          color: Colors.grey,
+                                        ),
                                       ).copyWith(errorText: field.errorText),
                                       child: SizedBox(
                                         height: 24,
@@ -312,7 +335,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             _selectedDate == null
                                                 ? ''
                                                 : _displayDate(_selectedDate!),
-                                            style: const TextStyle(fontSize: 16),
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -326,8 +351,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   controller: _phoneController,
                                   keyboardType: TextInputType.phone,
                                   textInputAction: TextInputAction.next,
-                                  decoration: _fieldDecoration('Numéro de mobile'),
-                                  validator: (v) => _required(v, 'Le téléphone est obligatoire.'),
+                                  decoration: _fieldDecoration(
+                                    'Numéro de mobile',
+                                  ),
+                                  validator: (v) => _required(
+                                    v,
+                                    'Le téléphone est obligatoire.',
+                                  ),
                                 ),
                               ),
                             ],
@@ -337,7 +367,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             controller: _addressController,
                             maxLines: 2,
                             decoration: _fieldDecoration('Adresse du domicile'),
-                            validator: (v) => _required(v, "L'adresse est obligatoire."),
+                            validator: (v) =>
+                                _required(v, "L'adresse est obligatoire."),
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
@@ -354,14 +385,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               Checkbox(
                                 value: _acceptTerms,
                                 activeColor: const Color(0xFF0E8A5D),
-                                onChanged: (value) => setState(() => _acceptTerms = value ?? false),
+                                onChanged: (value) => setState(
+                                  () => _acceptTerms = value ?? false,
+                                ),
                               ),
                               const Expanded(
                                 child: Padding(
                                   padding: EdgeInsets.only(top: 12),
                                   child: Text(
                                     "J'accepte les conditions du compte et la vérification de mon identité.",
-                                    style: TextStyle(fontSize: 13, color: Color(0xFF4B5563)),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF4B5563),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -373,7 +409,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Text(
                                 provider.errorMessage!,
-                                style: const TextStyle(color: Colors.red, fontSize: 14),
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           if (provider.successMessage != null)
@@ -381,13 +420,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Text(
                                 provider.successMessage!,
-                                style: const TextStyle(color: Colors.green, fontSize: 14),
+                                style: const TextStyle(
+                                  color: Colors.green,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           SizedBox(
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: provider.isLoading || !_acceptTerms ? null : _submit,
+                              onPressed: provider.isLoading || !_acceptTerms
+                                  ? null
+                                  : _submit,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0E8A5D),
                                 foregroundColor: Colors.white,
@@ -402,7 +446,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       height: 20,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              Colors.white,
+                                            ),
                                       ),
                                     )
                                   : const Text("S'inscrire"),
