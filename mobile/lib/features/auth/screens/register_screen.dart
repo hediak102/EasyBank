@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models/register_request.dart';
 import '../providers/auth_provider.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -97,8 +98,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(provider.successMessage ?? 'Inscription réussie')),
       );
-      // TODO (US2) : naviguer vers l'écran de connexion
-      // Navigator.of(context).pushReplacementNamed('/login');
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      );
     }
   }
 
