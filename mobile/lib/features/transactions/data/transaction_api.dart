@@ -28,6 +28,32 @@ class TransactionApi {
     );
   }
 
+  Future<http.Response> getOperations({
+    required String email,
+    required String password,
+    String? nCompte,
+    String? type,
+    DateTime? dateDebut,
+    DateTime? dateFin,
+  }) {
+    final query = <String, String>{};
+    if (nCompte != null && nCompte.isNotEmpty) query['nCompte'] = nCompte;
+    if (type != null && type.isNotEmpty) query['type'] = type;
+    if (dateDebut != null) {
+      query['dateDebut'] =
+          '${dateDebut.year}-${dateDebut.month.toString().padLeft(2, '0')}-${dateDebut.day.toString().padLeft(2, '0')}';
+    }
+    if (dateFin != null) {
+      query['dateFin'] =
+          '${dateFin.year}-${dateFin.month.toString().padLeft(2, '0')}-${dateFin.day.toString().padLeft(2, '0')}';
+    }
+
+    final uri = Uri.parse(
+      '${ApiConstants.baseUrl}/api/client/comptes/operations',
+    ).replace(queryParameters: query);
+    return _client.get(uri, headers: _headers(email, password));
+  }
+
   Future<http.Response> deposer({
     required String email,
     required String password,

@@ -20,6 +20,10 @@ void main() {
   testWidgets('affiche tous les comptes et leurs soldes', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
     final provider = DepositProvider(repository: _FakeTransactionRepository());
     provider.setCredentials(email: 'client@example.com', password: 'secret');
 

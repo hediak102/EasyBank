@@ -1,6 +1,8 @@
 package com.MonProjet.banque.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -17,6 +19,7 @@ import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.TransactionRepository;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.dto.OperationHistoriqueResponse;
 import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.exceptions.AccesInterditException;
@@ -58,6 +61,7 @@ public class DepotService {
         Transaction transaction = new Transaction();
         transaction.setType(TypeTransaction.DEPOT);
         transaction.setMontant(montant);
+        transaction.setMotif("Dépôt");
         transaction.setStatut(StatutTransaction.VALIDEE);
         transaction.setCompteSource(null);
         transaction.setCompteDestination(compteEnregistre);
@@ -88,6 +92,49 @@ public class DepotService {
                         "Compte destinataire introuvable."));
     }
 
+    @Transactional(readOnly = true)
+    public void verifierCompteExterne(String clientEmail, String nCompteDestination) {
+        Client client = trouverClient(clientEmail);
+        Compte destination = compteRepository.findByNCompte(nCompteDestination)
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Compte destinataire introuvable."));
+        if (destination.getClient() != null
+                && Objects.equals(destination.getClient().getCin(), client.getCin())) {
+            throw new IllegalArgumentException(
+                    "Vous ne pouvez pas envoyer de l’argent à votre propre compte.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<OperationHistoriqueResponse> historique(
+            String clientEmail,
+            String nCompte,
+            com.MonProjet.banque.Entity.TypeTransaction type,
+            LocalDate dateDebut,
+            LocalDate dateFin) {
+        Client client = trouverClient(clientEmail);
+        LocalDateTime debut = dateDebut == null ? null : dateDebut.atStartOfDay();
+        LocalDateTime fin = dateFin == null ? null : dateFin.plusDays(1).atStartOfDay();
+
+        return transactionRepository.rechercherHistoriqueClient(
+                        client.getCin(), nCompte, type, debut, fin)
+                .stream()
+                .map(transaction -> new OperationHistoriqueResponse(
+                        transaction.getReference(),
+                        transaction.getType(),
+                        transaction.getMontant(),
+                        transaction.getMotif(),
+                        transaction.getDate(),
+                        transaction.getStatut(),
+                        transaction.getCompteSource() == null
+                                ? null
+                                : transaction.getCompteSource().getNCompte(),
+                        transaction.getCompteDestination() == null
+                                ? null
+                                : transaction.getCompteDestination().getNCompte()))
+                .toList();
+    }
+
     @Transactional
     public TransfertResponse transferer(
             String clientEmail, String nCompteSource, TransfertRequest request) {
@@ -107,6 +154,12 @@ public class DepotService {
 
         Compte destination = compteRepository.findByNCompte(request.getNCompteDestination())
                 .orElseThrow(() -> new RessourceIntrouvableException("Compte destinataire introuvable."));
+
+        if (destination.getClient() != null
+                && Objects.equals(destination.getClient().getCin(), client.getCin())) {
+            throw new IllegalArgumentException(
+                    "Vous ne pouvez pas envoyer de l’argent à votre propre compte.");
+        }
 
         if (source.getSolde().compareTo(request.getMontant()) < 0) {
             throw new IllegalArgumentException("Solde insuffisant pour effectuer le transfert.");

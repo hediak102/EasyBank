@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'models/compte.dart';
 import 'models/depot_response.dart';
+import 'models/operation_historique.dart';
 import 'models/transfert_response.dart';
 import 'transaction_api.dart';
 
@@ -25,6 +26,40 @@ class TransactionRepository {
       final body = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
       return body
           .map((item) => Compte.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on TimeoutException {
+      throw const TransactionException('Cannot reach the server');
+    } on http.ClientException {
+      throw const TransactionException('Cannot reach the server');
+    }
+  }
+
+  Future<List<OperationHistorique>> loadOperations({
+    required String email,
+    required String password,
+    String? nCompte,
+    String? type,
+    DateTime? dateDebut,
+    DateTime? dateFin,
+  }) async {
+    try {
+      final response = await _api
+          .getOperations(
+            email: email,
+            password: password,
+            nCompte: nCompte,
+            type: type,
+            dateDebut: dateDebut,
+            dateFin: dateFin,
+          )
+          .timeout(const Duration(seconds: 10));
+      _checkResponse(response);
+      final body = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+      return body
+          .map(
+            (item) =>
+                OperationHistorique.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
     } on TimeoutException {
       throw const TransactionException('Cannot reach the server');
