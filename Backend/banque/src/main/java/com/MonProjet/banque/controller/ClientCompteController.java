@@ -1,6 +1,7 @@
 package com.MonProjet.banque.controller;
 
 import java.util.List;
+import java.time.LocalDate;
 
 import jakarta.validation.Valid;
 
@@ -13,12 +14,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotRequest;
 import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.dto.OperationHistoriqueResponse;
 import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.dto.TransfertResponse;
+import com.MonProjet.banque.Entity.TypeTransaction;
 import com.MonProjet.banque.service.DepotService;
 
 @RestController
@@ -35,10 +39,23 @@ public class ClientCompteController {
         return depotService.listerComptes(authentication.getName());
     }
 
+    @GetMapping("/operations")
+    public List<OperationHistoriqueResponse> historique(
+            @RequestParam(required = false) String nCompte,
+            @RequestParam(required = false) TypeTransaction type,
+            @RequestParam(required = false) LocalDate dateDebut,
+            @RequestParam(required = false) LocalDate dateFin,
+            Authentication authentication) {
+        return depotService.historique(
+                authentication.getName(), nCompte, type, dateDebut, dateFin);
+    }
+
     @GetMapping("/{nCompteDestination}/verification")
     public ResponseEntity<Void> verifierCompteDestination(
-            @PathVariable String nCompteDestination) {
-        depotService.verifierCompteDestination(nCompteDestination);
+            @PathVariable String nCompteDestination,
+            Authentication authentication) {
+        depotService.verifierCompteExterne(
+                authentication.getName(), nCompteDestination);
         return ResponseEntity.noContent().build();
     }
 

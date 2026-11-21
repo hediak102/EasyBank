@@ -198,4 +198,24 @@ class DepotServiceTest {
         verify(compteRepository, never()).save(any(Compte.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
+
+    @Test
+    void rejectsTransferToAnotherAccountOfSameClient() {
+        Compte ownDestination = new Compte();
+        ownDestination.setNCompte("210987654321");
+        ownDestination.setSolde(BigDecimal.ZERO);
+        ownDestination.setClient(client);
+        when(compteRepository.findByNCompte(ownDestination.getNCompte()))
+                .thenReturn(Optional.of(ownDestination));
+
+        var request = new TransfertRequest();
+        request.setNCompteDestination(ownDestination.getNCompte());
+        request.setMontant(new BigDecimal("10.00"));
+        request.setMotif("Test");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.transferer(EMAIL, NUMERO_COMPTE, request));
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
 }

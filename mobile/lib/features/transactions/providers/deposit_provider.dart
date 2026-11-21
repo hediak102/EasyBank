@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/compte.dart';
 import '../data/models/depot_response.dart';
+import '../data/models/operation_historique.dart';
 import '../data/models/transfert_response.dart';
 import '../data/transaction_repository.dart';
 
@@ -13,6 +14,7 @@ class DepositProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   List<Compte> _comptes = [];
+  List<OperationHistorique> _operations = [];
 
   DepositProvider({TransactionRepository? repository})
     : _repository = repository ?? TransactionRepository();
@@ -20,6 +22,7 @@ class DepositProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   List<Compte> get comptes => List.unmodifiable(_comptes);
+  List<OperationHistorique> get operations => List.unmodifiable(_operations);
 
   // Keep the credentials in memory so requests use the existing Basic auth.
   void setCredentials({required String email, required String password}) {
@@ -31,6 +34,7 @@ class DepositProvider extends ChangeNotifier {
     _email = null;
     _password = null;
     _comptes = [];
+    _operations = [];
     _errorMessage = null;
     notifyListeners();
   }
@@ -48,6 +52,34 @@ class DepositProvider extends ChangeNotifier {
       _comptes = await _repository.loadComptes(
         email: _requiredEmail,
         password: _requiredPassword,
+      );
+      return true;
+    } on TransactionException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> loadOperations({
+    String? nCompte,
+    String? type,
+    DateTime? dateDebut,
+    DateTime? dateFin,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _operations = await _repository.loadOperations(
+        email: _requiredEmail,
+        password: _requiredPassword,
+        nCompte: nCompte,
+        type: type,
+        dateDebut: dateDebut,
+        dateFin: dateFin,
       );
       return true;
     } on TransactionException catch (error) {
