@@ -114,6 +114,26 @@ class _TransferScreenState extends State<TransferScreen> {
     if (!_formKey.currentState!.validate() || _sourceAccount == null) return;
     final provider = context.read<DepositProvider>();
     final destination = _recipientController.text.trim();
+    if (destination == _sourceAccount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Vous ne pouvez pas envoyer de l’argent à votre propre compte.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (provider.comptes.any((account) => account.nCompte == destination)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Vous ne pouvez pas ajouter votre propre compte comme bénéficiaire.',
+          ),
+        ),
+      );
+      return;
+    }
     final destinationExists = await provider.verifierCompteDestination(
       destination,
     );
@@ -152,6 +172,18 @@ class _TransferScreenState extends State<TransferScreen> {
     if (!mounted || beneficiary == null) return;
 
     final provider = context.read<DepositProvider>();
+    if (provider.comptes.any(
+      (account) => account.nCompte == beneficiary.accountNumber,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Vous ne pouvez pas ajouter votre propre compte comme bénéficiaire.',
+          ),
+        ),
+      );
+      return;
+    }
     final accountExists = await provider.verifierCompteDestination(
       beneficiary.accountNumber,
     );

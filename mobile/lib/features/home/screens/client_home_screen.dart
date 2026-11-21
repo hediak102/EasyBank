@@ -7,7 +7,11 @@ import '../../auth/screens/login_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../../transactions/screens/deposit_screen.dart';
+<<<<<<< HEAD
 import '../../transactions/screens/withdrawal_screen.dart';
+=======
+import '../../transactions/screens/operations_screen.dart';
+>>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import '../../transactions/screens/transfer_screen.dart';
 
 class ClientHomeScreen extends StatefulWidget {
@@ -21,9 +25,9 @@ class ClientHomeScreen extends StatefulWidget {
 }
 
 class _ClientHomeScreenState extends State<ClientHomeScreen> {
-  final _accountsKey = GlobalKey();
   bool _balanceVisible = true;
   String? _selectedAccountNumber;
+  int _selectedNavigation = 0;
 
   @override
   void initState() {
@@ -42,6 +46,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
     if (updated == true && mounted) {
       await _loadComptes();
+      await context.read<DepositProvider>().loadOperations();
     }
   }
 
@@ -62,6 +67,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
     if (updated == true && mounted) {
       await _loadComptes();
+      await context.read<DepositProvider>().loadOperations();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Transfert effectué avec succès.')),
       );
@@ -92,16 +98,6 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         const SnackBar(content: Text('Demande envoyée avec succès.')),
       );
     }
-  }
-
-  Future<void> _showAccounts() async {
-    final targetContext = _accountsKey.currentContext;
-    if (targetContext == null) return;
-    await Scrollable.ensureVisible(
-      targetContext,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
-    );
   }
 
   void _showAccountDetails(Compte compte) {
@@ -199,78 +195,131 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Consumer<DepositProvider>(
-              builder: (context, provider, _) {
-                final totalBalance = provider.comptes.fold<double>(
-                  0,
-                  (total, compte) => total + compte.solde,
-                );
-                Compte? selectedAccount;
-                for (final compte in provider.comptes) {
-                  if (compte.nCompte == _selectedAccountNumber) {
-                    selectedAccount = compte;
-                    break;
-                  }
-                }
+      body: IndexedStack(
+        index: _selectedNavigation,
+        children: [
+          _buildHomePage(canRequestAccount),
+          OperationsScreen(active: _selectedNavigation == 1),
+          _buildProfilePage(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedNavigation,
+        onDestinationSelected: (index) =>
+            setState(() => _selectedNavigation = index),
+        backgroundColor: Colors.white,
+        indicatorColor: AppColors.lightGreen,
+        surfaceTintColor: Colors.transparent,
+        height: 72,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Accueil',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Opérations',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profil',
+          ),
+        ],
+      ),
+    );
+  }
 
-                return RefreshIndicator(
-                  color: AppColors.darkGreen,
-                  onRefresh: _loadComptes,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                    children: [
-                      _Header(onRefresh: _loadComptes, onLogout: _logout),
-                      const SizedBox(height: 28),
-                      const Text(
-                        'Bonjour,',
-                        style: TextStyle(
-                          color: AppColors.greyText,
-                          fontSize: 15,
+  Widget _buildHomePage(bool canRequestAccount) {
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Consumer<DepositProvider>(
+            builder: (context, provider, _) {
+              final totalBalance = provider.comptes.fold<double>(
+                0,
+                (total, compte) => total + compte.solde,
+              );
+              Compte? selectedAccount;
+              for (final compte in provider.comptes) {
+                if (compte.nCompte == _selectedAccountNumber) {
+                  selectedAccount = compte;
+                  break;
+                }
+              }
+
+              return RefreshIndicator(
+                color: AppColors.darkGreen,
+                onRefresh: _loadComptes,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                  children: [
+                    _Header(onRefresh: _loadComptes, onLogout: _logout),
+                    const SizedBox(height: 28),
+                    const Text(
+                      'Bonjour,',
+                      style: TextStyle(color: AppColors.greyText, fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _clientName,
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _BalanceCard(
+                      label: _balanceLabel(selectedAccount),
+                      amount: selectedAccount != null
+                          ? _formatAmount(selectedAccount.solde)
+                          : provider.comptes.isEmpty
+                          ? '—'
+                          : _formatAmount(totalBalance),
+                      isVisible: _balanceVisible,
+                      isLoading: provider.isLoading && provider.comptes.isEmpty,
+                      accountCount: provider.comptes.length,
+                      onToggleVisibility: () {
+                        setState(() => _balanceVisible = !_balanceVisible);
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 118,
+                          child: _QuickAction(
+                            icon: Icons.add,
+                            label: 'Déposer',
+                            onTap: _openDeposit,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _clientName,
-                        style: const TextStyle(
-                          color: AppColors.text,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w700,
+                        SizedBox(
+                          width: 118,
+                          child: _QuickAction(
+                            icon: Icons.send_outlined,
+                            label: 'Envoyer',
+                            onTap: _openTransfer,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      _BalanceCard(
-                        label: _balanceLabel(selectedAccount),
-                        amount: selectedAccount != null
-                            ? _formatAmount(selectedAccount.solde)
-                            : provider.comptes.isEmpty
-                            ? '—'
-                            : _formatAmount(totalBalance),
-                        isVisible: _balanceVisible,
-                        isLoading:
-                            provider.isLoading && provider.comptes.isEmpty,
-                        accountCount: provider.comptes.length,
-                        onToggleVisibility: () {
-                          setState(() => _balanceVisible = !_balanceVisible);
-                        },
-                      ),
-                      const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
+                        if (canRequestAccount)
                           SizedBox(
                             width: 118,
                             child: _QuickAction(
-                              icon: Icons.account_balance_wallet_outlined,
-                              label: 'Comptes',
-                              onTap: _showAccounts,
+                              icon: Icons.add_card_outlined,
+                              label: 'Nouveau',
+                              onTap: _openAccountRequest,
                             ),
                           ),
+<<<<<<< HEAD
                           SizedBox(
                             width: 118,
                             child: _QuickAction(
@@ -313,82 +362,159 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                           onRetry: _loadComptes,
                         ),
                         const SizedBox(height: 18),
+=======
+>>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
                       ],
-                      Row(
-                        key: _accountsKey,
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Mes comptes',
-                              style: TextStyle(
-                                color: AppColors.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${provider.comptes.length}',
-                            style: const TextStyle(
-                              color: AppColors.accentGreen,
+                    ),
+                    const SizedBox(height: 28),
+                    if (provider.errorMessage != null) ...[
+                      _LoadError(
+                        message: provider.errorMessage!,
+                        onRetry: _loadComptes,
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Mes comptes',
+                            style: TextStyle(
+                              color: AppColors.text,
+                              fontSize: 18,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Actualiser les comptes',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: _loadComptes,
-                            icon: const Icon(
-                              Icons.refresh,
-                              color: AppColors.accentGreen,
-                            ),
+                        ),
+                        Text(
+                          '${provider.comptes.length}',
+                          style: const TextStyle(
+                            color: AppColors.accentGreen,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      if (provider.isLoading && provider.comptes.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 36),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.darkGreen,
-                            ),
-                          ),
-                        )
-                      else if (provider.errorMessage != null &&
-                          provider.comptes.isEmpty)
-                        const SizedBox.shrink()
-                      else if (provider.comptes.isEmpty)
-                        const _EmptyAccounts()
-                      else
-                        for (final compte in provider.comptes) ...[
-                          _AccountCard(
-                            compte: compte,
-                            isBalanceVisible: _balanceVisible,
-                            formatAmount: _formatAmount,
-                            onTap: () => _showAccountDetails(compte),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                      if (canRequestAccount) ...[
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _openAccountRequest,
-                          icon: const Icon(Icons.add_card_outlined),
-                          label: const Text('Demander un nouveau compte'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.darkGreen,
-                            side: const BorderSide(color: AppColors.darkGreen),
-                            minimumSize: const Size.fromHeight(50),
-                            shape: const StadiumBorder(),
+                        ),
+                        IconButton(
+                          tooltip: 'Actualiser les comptes',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _loadComptes,
+                          icon: const Icon(
+                            Icons.refresh,
+                            color: AppColors.accentGreen,
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (provider.isLoading && provider.comptes.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 36),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.darkGreen,
+                          ),
+                        ),
+                      )
+                    else if (provider.errorMessage != null &&
+                        provider.comptes.isEmpty)
+                      const SizedBox.shrink()
+                    else if (provider.comptes.isEmpty)
+                      const _EmptyAccounts()
+                    else
+                      for (final compte in provider.comptes) ...[
+                        _AccountCard(
+                          compte: compte,
+                          isBalanceVisible: _balanceVisible,
+                          formatAmount: _formatAmount,
+                          onTap: () => _showAccountDetails(compte),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                    if (canRequestAccount) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _openAccountRequest,
+                        icon: const Icon(Icons.add_card_outlined),
+                        label: const Text('Demander un nouveau compte'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.darkGreen,
+                          side: const BorderSide(color: AppColors.darkGreen),
+                          minimumSize: const Size.fromHeight(50),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
                     ],
-                  ),
-                );
-              },
-            ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfilePage() {
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            children: [
+              const Text(
+                'Profil',
+                style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE9EFEB)),
+                ),
+                child: Column(
+                  children: [
+                    const CircleAvatar(
+                      radius: 34,
+                      backgroundColor: AppColors.lightGreen,
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 34,
+                        color: AppColors.darkGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      _clientName,
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.email ?? '',
+                      style: const TextStyle(color: AppColors.greyText),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton(
+                onPressed: null,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text('Modifier le profil'),
+              ),
+            ],
           ),
         ),
       ),

@@ -214,6 +214,7 @@ class DepotServiceTest {
     }
 
     @Test
+<<<<<<< HEAD
     void validWithdrawalDecreasesBalanceAndCreatesTransaction() {
         var response = service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.50"));
 
@@ -301,6 +302,23 @@ class DepotServiceTest {
         assertThrows(AccesInterditException.class,
                 () -> service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
 
+=======
+    void rejectsTransferToAnotherAccountOfSameClient() {
+        Compte ownDestination = new Compte();
+        ownDestination.setNCompte("210987654321");
+        ownDestination.setSolde(BigDecimal.ZERO);
+        ownDestination.setClient(client);
+        when(compteRepository.findByNCompte(ownDestination.getNCompte()))
+                .thenReturn(Optional.of(ownDestination));
+
+        var request = new TransfertRequest();
+        request.setNCompteDestination(ownDestination.getNCompte());
+        request.setMontant(new BigDecimal("10.00"));
+        request.setMotif("Test");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.transferer(EMAIL, NUMERO_COMPTE, request));
+>>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
         verify(compteRepository, never()).save(any(Compte.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
