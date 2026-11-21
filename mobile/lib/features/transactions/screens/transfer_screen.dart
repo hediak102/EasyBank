@@ -286,7 +286,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   )
                 else
                   DropdownButtonFormField<_Beneficiary>(
-                    value: _selectedBeneficiary,
+                    initialValue: _selectedBeneficiary,
                     isDense: true,
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.account_circle_outlined),

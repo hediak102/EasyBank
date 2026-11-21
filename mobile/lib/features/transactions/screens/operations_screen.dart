@@ -56,55 +56,11 @@ class _OperationsScreenState extends State<OperationsScreen> {
     );
   }
 
-  Future<void> _openFilters() async {
-    final provider = context.read<DepositProvider>();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _OperationFilters(
-        accounts: provider.comptes,
-        type: _type,
-        nCompte: _nCompte,
-        dateDebut: _dateDebut,
-        dateFin: _dateFin,
-        onApply: (type, nCompte, dateDebut, dateFin) {
-          setState(() {
-            _type = type;
-            _nCompte = nCompte;
-            _dateDebut = dateDebut;
-            _dateFin = dateFin;
-          });
-          Navigator.pop(sheetContext);
-          _load();
-        },
-      ),
-    );
-  }
-
-  bool get _hasFilters =>
-      _type != null ||
-      _nCompte != null ||
-      _dateDebut != null ||
-      _dateFin != null;
-
   String get _dateLabel {
     if (_selectedPeriod == 'Date choisie' && _dateDebut != null) {
       return _shortDate(_dateDebut!);
     }
     return _selectedPeriod;
-  }
-
-  Future<void> _resetFilters() async {
-    setState(() {
-      _type = null;
-      _nCompte = null;
-      _dateDebut = null;
-      _dateFin = null;
-      _selectedTab = 'Tout';
-      _selectedPeriod = 'Toutes les dates';
-    });
-    await _load();
   }
 
   Future<void> _applyPeriod(String period) async {
@@ -190,7 +146,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                   ownAccounts.contains(operation.compteDestination));
           final sign = isIncome ? '+' : '-';
           final amount =
-              '${sign}${operation.montant.toStringAsFixed(2).replaceAll('.', ',')} DT';
+              '$sign${operation.montant.toStringAsFixed(2).replaceAll('.', ',')} DT';
           return '${operation.type} | $amount | ${operation.date} | ${operation.reference}';
         })
         .join('\n');
@@ -578,52 +534,9 @@ class _OperationsScreenState extends State<OperationsScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  String _dateRangeLabel() {
-    if (_dateDebut != null && _dateFin != null) {
-      return '${_shortDate(_dateDebut!)} - ${_shortDate(_dateFin!)}';
-    }
-    if (_dateDebut != null) return 'Depuis ${_shortDate(_dateDebut!)}';
-    return 'Jusqu’au ${_shortDate(_dateFin!)}';
-  }
-
   String _shortDate(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-  String _typeLabel(String type) => switch (type) {
-    'DEPOT' => 'Dépôts',
-    'TRANSFERT' => 'Virements',
-    'RETRAIT' => 'Retraits',
-    _ => type,
-  };
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-
-  const _FilterChip({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.lightGreen,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.accentGreen.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.darkGreen,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
 }
 
 class _OperationCard extends StatelessWidget {

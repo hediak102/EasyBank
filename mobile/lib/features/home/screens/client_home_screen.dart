@@ -7,11 +7,8 @@ import '../../auth/screens/login_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../../transactions/screens/deposit_screen.dart';
-<<<<<<< HEAD
 import '../../transactions/screens/withdrawal_screen.dart';
-=======
 import '../../transactions/screens/operations_screen.dart';
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import '../../transactions/screens/transfer_screen.dart';
 
 class ClientHomeScreen extends StatefulWidget {
@@ -46,6 +43,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
     if (updated == true && mounted) {
       await _loadComptes();
+      if (!mounted) return;
       await context.read<DepositProvider>().loadOperations();
     }
   }
@@ -67,7 +65,9 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
     if (updated == true && mounted) {
       await _loadComptes();
+      if (!mounted) return;
       await context.read<DepositProvider>().loadOperations();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Transfert effectué avec succès.')),
       );
@@ -310,6 +310,14 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                             onTap: _openTransfer,
                           ),
                         ),
+                        SizedBox(
+                          width: 118,
+                          child: _QuickAction(
+                            icon: Icons.payments_outlined,
+                            label: 'Retirer',
+                            onTap: _openWithdrawal,
+                          ),
+                        ),
                         if (canRequestAccount)
                           SizedBox(
                             width: 118,
@@ -319,51 +327,6 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               onTap: _openAccountRequest,
                             ),
                           ),
-<<<<<<< HEAD
-                          SizedBox(
-                            width: 118,
-                            child: _QuickAction(
-                              icon: Icons.add,
-                              label: 'Déposer',
-                              onTap: _openDeposit,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 118,
-                            child: _QuickAction(
-                              icon: Icons.send_outlined,
-                              label: 'Envoyer',
-                              onTap: _openTransfer,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 118,
-                            child: _QuickAction(
-                              icon: Icons.payments_outlined,
-                              label: 'Retirer',
-                              onTap: _openWithdrawal,
-                            ),
-                          ),
-                          if (canRequestAccount)
-                            SizedBox(
-                              width: 118,
-                              child: _QuickAction(
-                                icon: Icons.add_card_outlined,
-                                label: 'Nouveau',
-                                onTap: _openAccountRequest,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                      if (provider.errorMessage != null) ...[
-                        _LoadError(
-                          message: provider.errorMessage!,
-                          onRetry: _loadComptes,
-                        ),
-                        const SizedBox(height: 18),
-=======
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
                       ],
                     ),
                     const SizedBox(height: 28),

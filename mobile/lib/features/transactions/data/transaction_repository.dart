@@ -5,11 +5,8 @@ import 'package:http/http.dart' as http;
 
 import 'models/compte.dart';
 import 'models/depot_response.dart';
-<<<<<<< HEAD
 import 'models/retrait_response.dart';
-=======
 import 'models/operation_historique.dart';
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import 'models/transfert_response.dart';
 import 'transaction_api.dart';
 

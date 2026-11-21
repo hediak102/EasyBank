@@ -19,12 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotRequest;
 import com.MonProjet.banque.dto.DepotResponse;
-<<<<<<< HEAD
 import com.MonProjet.banque.dto.RetraitRequest;
 import com.MonProjet.banque.dto.RetraitResponse;
-=======
 import com.MonProjet.banque.dto.OperationHistoriqueResponse;
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.Entity.TypeTransaction;

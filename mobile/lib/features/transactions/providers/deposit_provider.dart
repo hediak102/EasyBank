@@ -2,11 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/compte.dart';
 import '../data/models/depot_response.dart';
-<<<<<<< HEAD
 import '../data/models/retrait_response.dart';
-=======
 import '../data/models/operation_historique.dart';
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import '../data/models/transfert_response.dart';
 import '../data/transaction_repository.dart';
 

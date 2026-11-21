@@ -1,17 +1,13 @@
 package com.MonProjet.banque.service;
 
 import java.math.BigDecimal;
-<<<<<<< HEAD
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
 import java.util.HexFormat;
-=======
 import java.time.LocalDate;
 import java.time.LocalDateTime;
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import java.util.List;
 import java.util.Objects;
 
@@ -31,11 +27,8 @@ import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.TransactionRepository;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotResponse;
-<<<<<<< HEAD
 import com.MonProjet.banque.dto.RetraitResponse;
-=======
 import com.MonProjet.banque.dto.OperationHistoriqueResponse;
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
 import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.dto.ValidationRetraitResponse;
@@ -267,7 +260,12 @@ public class DepotService {
         Compte destination = compteRepository.findByNCompte(request.getNCompteDestination())
                 .orElseThrow(() -> new RessourceIntrouvableException("Compte destinataire introuvable."));
 
-<<<<<<< HEAD
+        if (destination.getClient() != null
+                && Objects.equals(destination.getClient().getCin(), client.getCin())) {
+            throw new IllegalArgumentException(
+                    "Vous ne pouvez pas envoyer de l’argent à votre propre compte.");
+        }
+
         if (nCompteSource.compareTo(destination.getNCompte()) < 0) {
             source = compteRepository.findByNCompteForUpdate(nCompteSource)
                     .orElseThrow(() -> new RessourceIntrouvableException("Compte source introuvable."));
@@ -278,12 +276,6 @@ public class DepotService {
                     .orElseThrow(() -> new RessourceIntrouvableException("Compte destinataire introuvable."));
             source = compteRepository.findByNCompteForUpdate(nCompteSource)
                     .orElseThrow(() -> new RessourceIntrouvableException("Compte source introuvable."));
-=======
-        if (destination.getClient() != null
-                && Objects.equals(destination.getClient().getCin(), client.getCin())) {
-            throw new IllegalArgumentException(
-                    "Vous ne pouvez pas envoyer de l’argent à votre propre compte.");
->>>>>>> 5a302a3d962cfcb3a14284aec44841057a027654
         }
 
         if (source.getSolde().compareTo(request.getMontant()) < 0) {
