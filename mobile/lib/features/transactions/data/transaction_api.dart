@@ -41,6 +41,19 @@ class TransactionApi {
     );
   }
 
+  Future<http.Response> retirer({
+    required String email,
+    required String password,
+    required String nCompte,
+    required double montant,
+  }) {
+    return _client.post(
+      Uri.parse('${ApiConstants.baseUrl}/api/client/comptes/$nCompte/retrait'),
+      headers: _headers(email, password),
+      body: jsonEncode({'montant': montant}),
+    );
+  }
+
   Future<http.Response> verifierCompteDestination({
     required String email,
     required String password,

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/compte.dart';
 import '../data/models/depot_response.dart';
+import '../data/models/retrait_response.dart';
 import '../data/models/transfert_response.dart';
 import '../data/transaction_repository.dart';
 
@@ -71,6 +72,26 @@ class DepositProvider extends ChangeNotifier {
         montant: montant,
       );
       return response;
+    } on TransactionException catch (error) {
+      _errorMessage = error.message;
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<RetraitResponse?> retirer(String nCompte, double montant) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      return await _repository.retirer(
+        email: _requiredEmail,
+        password: _requiredPassword,
+        nCompte: nCompte,
+        montant: montant,
+      );
     } on TransactionException catch (error) {
       _errorMessage = error.message;
       return null;

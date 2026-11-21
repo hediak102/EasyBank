@@ -58,6 +58,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/register").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/atm/**").hasRole("ADMIN")
                 .anyRequest().authenticated()   
             )
             .httpBasic(Customizer.withDefaults());

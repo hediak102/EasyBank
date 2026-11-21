@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.MonProjet.banque.dto.CompteResponse;
 import com.MonProjet.banque.dto.DepotRequest;
 import com.MonProjet.banque.dto.DepotResponse;
+import com.MonProjet.banque.dto.RetraitRequest;
+import com.MonProjet.banque.dto.RetraitResponse;
 import com.MonProjet.banque.dto.TransfertRequest;
 import com.MonProjet.banque.dto.TransfertResponse;
 import com.MonProjet.banque.service.DepotService;
@@ -49,6 +51,16 @@ public class ClientCompteController {
             Authentication authentication) {
         DepotResponse response =
                 depotService.deposer(authentication.getName(), nCompte, request.getMontant());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/{nCompte}/retrait")
+    public ResponseEntity<RetraitResponse> retirer(
+            @PathVariable String nCompte,
+            @Valid @RequestBody RetraitRequest request,
+            Authentication authentication) {
+        RetraitResponse response =
+                depotService.retirer(authentication.getName(), nCompte, request.getMontant());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

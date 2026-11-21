@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'models/compte.dart';
 import 'models/depot_response.dart';
+import 'models/retrait_response.dart';
 import 'models/transfert_response.dart';
 import 'transaction_api.dart';
 
@@ -50,6 +51,32 @@ class TransactionRepository {
           .timeout(const Duration(seconds: 10));
       _checkResponse(response);
       return DepotResponse.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    } on TimeoutException {
+      throw const TransactionException('Cannot reach the server');
+    } on http.ClientException {
+      throw const TransactionException('Cannot reach the server');
+    }
+  }
+
+  Future<RetraitResponse> retirer({
+    required String email,
+    required String password,
+    required String nCompte,
+    required double montant,
+  }) async {
+    try {
+      final response = await _api
+          .retirer(
+            email: email,
+            password: password,
+            nCompte: nCompte,
+            montant: montant,
+          )
+          .timeout(const Duration(seconds: 10));
+      _checkResponse(response);
+      return RetraitResponse.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     } on TimeoutException {

@@ -7,6 +7,7 @@ import '../../auth/screens/login_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../../transactions/screens/deposit_screen.dart';
+import '../../transactions/screens/withdrawal_screen.dart';
 import '../../transactions/screens/transfer_screen.dart';
 
 class ClientHomeScreen extends StatefulWidget {
@@ -38,6 +39,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     final updated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const DepositScreen()),
+    );
+    if (updated == true && mounted) {
+      await _loadComptes();
+    }
+  }
+
+  Future<void> _openWithdrawal() async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const WithdrawalScreen()),
     );
     if (updated == true && mounted) {
       await _loadComptes();
@@ -274,6 +285,14 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               icon: Icons.send_outlined,
                               label: 'Envoyer',
                               onTap: _openTransfer,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 118,
+                            child: _QuickAction(
+                              icon: Icons.payments_outlined,
+                              label: 'Retirer',
+                              onTap: _openWithdrawal,
                             ),
                           ),
                           if (canRequestAccount)

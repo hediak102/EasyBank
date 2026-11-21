@@ -22,12 +22,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.MonProjet.banque.Entity.Client;
+import com.MonProjet.banque.Entity.CodeRetrait;
 import com.MonProjet.banque.Entity.Compte;
 import com.MonProjet.banque.Entity.StatutTransaction;
 import com.MonProjet.banque.Entity.Transaction;
 import com.MonProjet.banque.Entity.TypeCompte;
 import com.MonProjet.banque.Entity.TypeTransaction;
 import com.MonProjet.banque.Repository.ClientRepository;
+import com.MonProjet.banque.Repository.CodeRetraitRepository;
 import com.MonProjet.banque.Repository.CompteRepository;
 import com.MonProjet.banque.Repository.TransactionRepository;
 import com.MonProjet.banque.dto.TransfertRequest;
@@ -45,6 +47,8 @@ class DepotServiceTest {
     private CompteRepository compteRepository;
     @Mock
     private TransactionRepository transactionRepository;
+    @Mock
+    private CodeRetraitRepository codeRetraitRepository;
 
     private DepotService service;
     private Client client;
@@ -52,7 +56,8 @@ class DepotServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DepotService(clientRepository, compteRepository, transactionRepository);
+        service = new DepotService(
+                clientRepository, compteRepository, transactionRepository, codeRetraitRepository);
         client = new Client();
         client.setEmail(EMAIL);
         client.setCin("AB123456");
@@ -66,9 +71,13 @@ class DepotServiceTest {
         lenient().when(clientRepository.findByEmail(EMAIL)).thenReturn(Optional.of(client));
         lenient().when(compteRepository.findByNCompte(NUMERO_COMPTE))
                 .thenReturn(Optional.of(compte));
+        lenient().when(compteRepository.findByNCompteForUpdate(NUMERO_COMPTE))
+                .thenReturn(Optional.of(compte));
         lenient().when(compteRepository.save(any(Compte.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(transactionRepository.save(any(Transaction.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(codeRetraitRepository.save(any(CodeRetrait.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -130,7 +139,8 @@ class DepotServiceTest {
 
     @Test
     void rejectsUnknownAccount() {
-        when(compteRepository.findByNCompte(NUMERO_COMPTE)).thenReturn(Optional.empty());
+        when(compteRepository.findByNCompteForUpdate(NUMERO_COMPTE))
+                .thenReturn(Optional.empty());
 
         assertThrows(RessourceIntrouvableException.class,
                 () -> service.deposer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
@@ -157,6 +167,8 @@ class DepotServiceTest {
         destination.setTypeCompte(TypeCompte.EPARGNE);
         destination.setClient(new Client());
         when(compteRepository.findByNCompte(destination.getNCompte()))
+                .thenReturn(Optional.of(destination));
+        when(compteRepository.findByNCompteForUpdate(destination.getNCompte()))
                 .thenReturn(Optional.of(destination));
 
         var request = new TransfertRequest();
@@ -187,6 +199,8 @@ class DepotServiceTest {
         destination.setSolde(BigDecimal.ZERO);
         when(compteRepository.findByNCompte(destination.getNCompte()))
                 .thenReturn(Optional.of(destination));
+        when(compteRepository.findByNCompteForUpdate(destination.getNCompte()))
+                .thenReturn(Optional.of(destination));
 
         var request = new TransfertRequest();
         request.setNCompteDestination(destination.getNCompte());
@@ -195,6 +209,98 @@ class DepotServiceTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.transferer(EMAIL, NUMERO_COMPTE, request));
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void validWithdrawalDecreasesBalanceAndCreatesTransaction() {
+        var response = service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.50"));
+
+        assertEquals(new BigDecimal("14.50"), compte.getSolde());
+        assertEquals(new BigDecimal("14.50"), response.getNouveauSolde());
+        assertEquals(TypeTransaction.RETRAIT, response.getType());
+        assertEquals(StatutTransaction.EN_ATTENTE, response.getStatut());
+        assertNotNull(response.getReference());
+        assertNotNull(response.getExpirationCode());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                response.getCodeRetrait().matches("\\d{8}"));
+
+        var captor = ArgumentCaptor.forClass(Transaction.class);
+        verify(transactionRepository).save(captor.capture());
+        assertEquals(new BigDecimal("10.50"), captor.getValue().getMontant());
+        assertEquals(TypeTransaction.RETRAIT, captor.getValue().getType());
+        assertEquals(StatutTransaction.EN_ATTENTE, captor.getValue().getStatut());
+        assertSame(compte, captor.getValue().getCompteSource());
+        org.junit.jupiter.api.Assertions.assertNull(captor.getValue().getCompteDestination());
+
+        var codeCaptor = ArgumentCaptor.forClass(CodeRetrait.class);
+        verify(codeRetraitRepository).save(codeCaptor.capture());
+        assertNotNull(codeCaptor.getValue().getCodeHash());
+        org.junit.jupiter.api.Assertions.assertNotEquals(
+                response.getCodeRetrait(), codeCaptor.getValue().getCodeHash());
+        assertSame(captor.getValue(), codeCaptor.getValue().getTransaction());
+    }
+
+    @Test
+    void withdrawalCodeCanBeRedeemedOnlyOnce() {
+        var withdrawal = service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.50"));
+        var codeCaptor = ArgumentCaptor.forClass(CodeRetrait.class);
+        verify(codeRetraitRepository).save(codeCaptor.capture());
+        CodeRetrait code = codeCaptor.getValue();
+        when(codeRetraitRepository.findByCodeHashForUpdate(code.getCodeHash()))
+                .thenReturn(Optional.of(code));
+
+        var result = service.validerCodeRetrait(withdrawal.getCodeRetrait());
+
+        assertEquals(true, result.isAutorise());
+        assertEquals(StatutTransaction.VALIDEE, code.getTransaction().getStatut());
+        assertNotNull(code.getDateUtilisation());
+        assertEquals(new BigDecimal("14.50"), compte.getSolde());
+
+        var secondAttempt = service.validerCodeRetrait(withdrawal.getCodeRetrait());
+        assertEquals(false, secondAttempt.isAutorise());
+        assertEquals(new BigDecimal("14.50"), compte.getSolde());
+    }
+
+    @Test
+    void expiredWithdrawalCodeRefundsReservedAmount() {
+        var withdrawal = service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.50"));
+        var codeCaptor = ArgumentCaptor.forClass(CodeRetrait.class);
+        verify(codeRetraitRepository).save(codeCaptor.capture());
+        CodeRetrait code = codeCaptor.getValue();
+        code.setDateExpiration(java.time.LocalDateTime.now().minusMinutes(1));
+        when(codeRetraitRepository.findExpiredPendingCodes(
+                any(java.time.LocalDateTime.class), any(StatutTransaction.class)))
+                .thenReturn(java.util.List.of(code));
+        when(codeRetraitRepository.findByCodeHashForUpdate(code.getCodeHash()))
+                .thenReturn(Optional.of(code));
+
+        var result = service.validerCodeRetrait(withdrawal.getCodeRetrait());
+
+        assertEquals(false, result.isAutorise());
+        assertEquals(StatutTransaction.REJETEE, code.getTransaction().getStatut());
+        assertEquals(new BigDecimal("25.00"), compte.getSolde());
+    }
+
+    @Test
+    void rejectsWithdrawalWhenBalanceIsInsufficient() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("25.01")));
+
+        verify(compteRepository, never()).save(any(Compte.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void rejectsWithdrawalFromAnotherClientsAccount() {
+        Client otherClient = new Client();
+        otherClient.setCin("ZZ987654");
+        compte.setClient(otherClient);
+
+        assertThrows(AccesInterditException.class,
+                () -> service.retirer(EMAIL, NUMERO_COMPTE, new BigDecimal("10.00")));
+
         verify(compteRepository, never()).save(any(Compte.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
