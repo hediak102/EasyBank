@@ -5,11 +5,47 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'account_api.dart';
+import 'demande_compte_model.dart';
 
 class AccountRepository {
   final AccountApi _api;
 
   AccountRepository({AccountApi? api}) : _api = api ?? AccountApi();
+
+  Future<AccountRequestsResult> getMyRequests({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _api
+          .getMyRequests(email: email, password: password)
+          .timeout(const Duration(seconds: 20));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(body) as List<dynamic>;
+        final demandes = decoded
+            .map(
+              (item) =>
+                  DemandeCompteModel.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+        return AccountRequestsResult.success(demandes);
+      }
+      return AccountRequestsResult.failure(_message(response.statusCode, body));
+    } on TimeoutException {
+      return AccountRequestsResult.failure(
+        'Le serveur met trop de temps à répondre.',
+      );
+    } on http.ClientException {
+      return AccountRequestsResult.failure(
+        'Impossible de contacter le serveur.',
+      );
+    } on FormatException {
+      return AccountRequestsResult.failure(
+        'Impossible de lire la réponse du serveur.',
+      );
+    }
+  }
 
   Future<AccountResult> requestAccount({
     required String email,
@@ -19,13 +55,15 @@ class AccountRepository {
     required String imageName,
   }) async {
     try {
-      final response = await _api.requestAccount(
-        email: email,
-        password: password,
-        typeCompte: typeCompte,
-        imageBytes: imageBytes,
-        imageName: imageName,
-      ).timeout(const Duration(seconds: 20));
+      final response = await _api
+          .requestAccount(
+            email: email,
+            password: password,
+            typeCompte: typeCompte,
+            imageBytes: imageBytes,
+            imageName: imageName,
+          )
+          .timeout(const Duration(seconds: 20));
       final body = utf8.decode(response.bodyBytes);
       if (response.statusCode == 201) {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
@@ -71,6 +109,36 @@ class AccountResult {
   final String message;
 
   const AccountResult._(this.isSuccess, this.message);
-  factory AccountResult.success(String message) => AccountResult._(true, message);
-  factory AccountResult.failure(String message) => AccountResult._(false, message);
+  factory AccountResult.success(String message) =>
+      AccountResult._(true, message);
+  factory AccountResult.failure(String message) =>
+      AccountResult._(false, message);
+}
+
+class AccountRequestsResult {
+  final bool isSuccess;
+  final String message;
+  final List<DemandeCompteModel> demandes;
+
+  const AccountRequestsResult._({
+    required this.isSuccess,
+    required this.message,
+    required this.demandes,
+  });
+
+  factory AccountRequestsResult.success(List<DemandeCompteModel> demandes) {
+    return AccountRequestsResult._(
+      isSuccess: true,
+      message: '',
+      demandes: demandes,
+    );
+  }
+
+  factory AccountRequestsResult.failure(String message) {
+    return AccountRequestsResult._(
+      isSuccess: false,
+      message: message,
+      demandes: const [],
+    );
+  }
 }

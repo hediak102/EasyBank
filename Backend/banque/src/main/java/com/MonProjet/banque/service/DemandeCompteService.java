@@ -52,6 +52,21 @@ public class DemandeCompteService {
     }
 
     @Transactional(readOnly = true)
+    public List<DemandeCompteResponse> listerMesDemandes(String clientEmail) {
+        Client client = clientRepository.findByEmail(clientEmail)
+                .orElseThrow(() -> new RessourceIntrouvableException("Client introuvable."));
+
+        return demandeRepository.findByClientOrderByDateCreationDesc(client).stream()
+                .map(demande -> DemandeCompteResponse.builder()
+                        .id(demande.getId())
+                        .typeCompte(demande.getTypeCompte())
+                        .statut(demande.getStatut())
+                        .dateCreation(demande.getDateCreation())
+                        .build())
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public byte[] lireDocument(Long id) {
         DemandeCompte demande = trouverDemande(id);
         Path document = storageDirectory.resolve(demande.getCinDocument()).normalize();

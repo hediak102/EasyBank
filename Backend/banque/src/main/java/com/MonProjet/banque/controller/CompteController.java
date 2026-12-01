@@ -1,8 +1,12 @@
 package com.MonProjet.banque.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -21,6 +25,12 @@ public class CompteController {
 
     public CompteController(DemandeCompteService demandeService) {
         this.demandeService = demandeService;
+    }
+
+    @GetMapping("/demandes")
+    public ResponseEntity<List<DemandeCompteResponse>> listerMesDemandes(
+            Authentication authentication) {
+        return ResponseEntity.ok(demandeService.listerMesDemandes(authentication.getName()));
     }
 
     @PostMapping(value = "/demandes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../account/screens/account_request_screen.dart';
+import '../../account/screens/demande_status_screen.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
@@ -94,10 +95,25 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       ),
     );
     if (submitted == true && mounted) {
+      await _openDemandeStatus();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Demande envoyée avec succès.')),
       );
     }
+  }
+
+  Future<void> _openDemandeStatus() async {
+    final email = widget.email;
+    final password = widget.password;
+    if (email == null || password == null) return;
+
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DemandeStatusScreen(email: email, password: password),
+      ),
+    );
   }
 
   void _showAccountDetails(Compte compte) {
@@ -398,6 +414,18 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         onPressed: _openAccountRequest,
                         icon: const Icon(Icons.add_card_outlined),
                         label: const Text('Demander un nouveau compte'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.darkGreen,
+                          side: const BorderSide(color: AppColors.darkGreen),
+                          minimumSize: const Size.fromHeight(50),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: _openDemandeStatus,
+                        icon: const Icon(Icons.track_changes),
+                        label: const Text('Suivre ma demande'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.darkGreen,
                           side: const BorderSide(color: AppColors.darkGreen),
