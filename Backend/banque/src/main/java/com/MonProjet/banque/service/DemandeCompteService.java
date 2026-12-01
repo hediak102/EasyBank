@@ -31,16 +31,19 @@ public class DemandeCompteService {
     private final ClientRepository clientRepository;
     private final DemandeCompteRepository demandeRepository;
     private final CompteRepository compteRepository;
+    private final NotificationService notificationService;
     private final Path storageDirectory;
 
     public DemandeCompteService(
             ClientRepository clientRepository,
             DemandeCompteRepository demandeRepository,
             CompteRepository compteRepository,
+            NotificationService notificationService,
             @Value("${app.private-storage-dir:./private-storage/cin}") String storageDirectory) {
         this.clientRepository = clientRepository;
         this.demandeRepository = demandeRepository;
         this.compteRepository = compteRepository;
+        this.notificationService = notificationService;
         this.storageDirectory = Paths.get(storageDirectory).toAbsolutePath().normalize();
     }
 
@@ -91,7 +94,15 @@ public class DemandeCompteService {
         compteRepository.save(compte);
 
         demande.setStatut(StatutDemande.VALIDEE);
-        return AdminDemandeCompteResponse.from(demandeRepository.save(demande));
+        DemandeCompte demandeEnregistree = demandeRepository.save(demande);
+        notificationService.creerNotification(
+                demande.getClient(),
+                demande.getId(),
+                "DEMANDE_VALIDEE",
+                "Demande de compte approuvée",
+                "Votre demande d'ouverture de compte " + demande.getTypeCompte()
+                        + " a été validée. Votre compte est désormais actif.");
+        return AdminDemandeCompteResponse.from(demandeEnregistree);
     }
 
     @Transactional
@@ -99,7 +110,16 @@ public class DemandeCompteService {
         DemandeCompte demande = trouverDemande(id);
         verifierDemandeEnAttente(demande);
         demande.setStatut(StatutDemande.REFUSEE);
-        return AdminDemandeCompteResponse.from(demandeRepository.save(demande));
+        DemandeCompte demandeEnregistree = demandeRepository.save(demande);
+        notificationService.creerNotification(
+                demande.getClient(),
+                demande.getId(),
+                "DEMANDE_REFUSEE",
+                "Demande de compte refusée",
+                "Votre demande d'ouverture de compte " + demande.getTypeCompte()
+                        + " a été refusée. Veuillez contacter votre agence "
+                        + "pour plus d'informations.");
+        return AdminDemandeCompteResponse.from(demandeEnregistree);
     }
 
     private DemandeCompte trouverDemande(Long id) {

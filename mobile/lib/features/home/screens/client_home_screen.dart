@@ -5,6 +5,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../account/screens/account_request_screen.dart';
 import '../../account/screens/demande_status_screen.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../notifications/data/notification_model.dart';
+import '../../notifications/data/notification_repository.dart';
+import '../../notifications/screens/notifications_screen.dart';
 import '../../transactions/data/models/compte.dart';
 import '../../transactions/providers/deposit_provider.dart';
 import '../../transactions/screens/deposit_screen.dart';
@@ -26,11 +29,19 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   bool _balanceVisible = true;
   String? _selectedAccountNumber;
   int _selectedNavigation = 0;
+  final _notificationRepository = NotificationRepository();
+  int _unreadCount = 0;
+  int? _latestUnreadDecisionId;
+  int? _dismissedDecisionId;
+  bool _showDecisionBanner = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadComptes());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadComptes();
+      _loadNotificationSummary();
+    });
   }
 
   Future<void> _loadComptes() async {
@@ -114,6 +125,73 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         builder: (_) => DemandeStatusScreen(email: email, password: password),
       ),
     );
+    if (mounted) await _loadNotificationSummary();
+  }
+
+  Future<void> _openNotifications() async {
+    final email = widget.email;
+    final password = widget.password;
+    if (email == null || password == null) return;
+
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NotificationsScreen(email: email, password: password),
+      ),
+    );
+    if (mounted) await _loadNotificationSummary();
+  }
+
+  Future<void> _loadNotificationSummary() async {
+    final email = widget.email;
+    final password = widget.password;
+    if (email == null || password == null) return;
+
+    try {
+      final unreadCount = await _notificationRepository.getUnreadCount(
+        email: email,
+        password: password,
+      );
+      final notifications = await _notificationRepository.getNotifications(
+        email: email,
+        password: password,
+      );
+      final decision = notifications
+          .where(
+            (notification) =>
+                !notification.lu && _isDecisionNotification(notification),
+          )
+          .firstOrNull;
+
+      if (!mounted) return;
+      setState(() {
+        _unreadCount = unreadCount;
+        _latestUnreadDecisionId = decision?.id;
+        if (decision == null) {
+          _showDecisionBanner = false;
+          _dismissedDecisionId = null;
+        } else if (_dismissedDecisionId != decision.id) {
+          _showDecisionBanner = true;
+        }
+      });
+    } on NotificationRepositoryException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  bool _isDecisionNotification(NotificationModel notification) {
+    return notification.type == 'DEMANDE_VALIDEE' ||
+        notification.type == 'DEMANDE_REFUSEE';
+  }
+
+  void _dismissDecisionBanner() {
+    setState(() {
+      _dismissedDecisionId = _latestUnreadDecisionId;
+      _showDecisionBanner = false;
+    });
   }
 
   void _showAccountDetails(Compte compte) {
@@ -274,7 +352,22 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                   children: [
-                    _Header(onRefresh: _loadComptes, onLogout: _logout),
+                    _Header(
+                      onRefresh: _loadComptes,
+                      onLogout: _logout,
+                      onNotifications: _openNotifications,
+                      unreadCount: _unreadCount,
+                    ),
+                    if (_showDecisionBanner) ...[
+                      const SizedBox(height: 12),
+                      _DecisionBanner(
+                        key: ValueKey(
+                          'decision-banner-$_latestUnreadDecisionId',
+                        ),
+                        onView: _openNotifications,
+                        onDismiss: _dismissDecisionBanner,
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     const Text(
                       'Bonjour,',
@@ -516,8 +609,15 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 class _Header extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onLogout;
+  final VoidCallback onNotifications;
+  final int unreadCount;
 
-  const _Header({required this.onRefresh, required this.onLogout});
+  const _Header({
+    required this.onRefresh,
+    required this.onLogout,
+    required this.onNotifications,
+    required this.unreadCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -552,11 +652,70 @@ class _Header extends StatelessWidget {
           icon: const Icon(Icons.refresh, color: AppColors.text),
         ),
         IconButton(
+          tooltip: 'Notifications',
+          onPressed: onNotifications,
+          icon: Badge(
+            isLabelVisible: unreadCount > 0,
+            backgroundColor: AppColors.error,
+            label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+            child: const Icon(
+              Icons.notifications_outlined,
+              color: AppColors.text,
+            ),
+          ),
+        ),
+        IconButton(
           tooltip: 'Se déconnecter',
           onPressed: onLogout,
           icon: const Icon(Icons.logout, color: AppColors.text),
         ),
       ],
+    );
+  }
+}
+
+class _DecisionBanner extends StatelessWidget {
+  final VoidCallback onView;
+  final VoidCallback onDismiss;
+
+  const _DecisionBanner({
+    super.key,
+    required this.onView,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Dismissible(
+      key: key ?? const ValueKey('decision-notification-banner'),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => onDismiss(),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: BoxDecoration(
+          color: AppColors.lightGreen,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.notifications_active_outlined,
+              color: AppColors.darkGreen,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Nouvelle décision sur votre demande de compte',
+                style: TextStyle(
+                  color: AppColors.text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(onPressed: onView, child: const Text('Voir')),
+          ],
+        ),
+      ),
     );
   }
 }

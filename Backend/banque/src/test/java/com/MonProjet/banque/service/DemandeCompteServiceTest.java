@@ -2,6 +2,7 @@ package com.MonProjet.banque.service;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.MonProjet.banque.Entity.Client;
 import com.MonProjet.banque.Entity.Compte;
 import com.MonProjet.banque.Entity.DemandeCompte;
+import com.MonProjet.banque.Entity.Notification;
 import com.MonProjet.banque.Entity.StatutDemande;
 import com.MonProjet.banque.Entity.TypeCompte;
 import com.MonProjet.banque.Repository.ClientRepository;
@@ -44,6 +46,9 @@ class DemandeCompteServiceTest {
     @Mock
     private CompteRepository compteRepository;
 
+    @Mock
+    private NotificationService notificationService;
+
     private Path storage;
     private DemandeCompteService service;
     private Client client;
@@ -53,7 +58,8 @@ class DemandeCompteServiceTest {
     void setUp() throws Exception {
         storage = Files.createTempDirectory("easybank-cin-test");
         service = new DemandeCompteService(
-                clientRepository, demandeRepository, compteRepository, storage.toString());
+                clientRepository, demandeRepository, compteRepository,
+                notificationService, storage.toString());
         client = new Client();
         client.setCin("AB123456");
         client.setEmail("client@example.com");
@@ -150,6 +156,7 @@ class DemandeCompteServiceTest {
     @Test
     void approvingPendingRequestOpensAccountAndUpdatesStatus() {
         var demande = new DemandeCompte();
+        ReflectionTestUtils.setField(demande, "id", 42L);
         demande.setClient(client);
         demande.setTypeCompte(TypeCompte.EPARGNE);
         when(demandeRepository.findById(42L)).thenReturn(java.util.Optional.of(demande));
@@ -161,6 +168,33 @@ class DemandeCompteServiceTest {
         org.junit.jupiter.api.Assertions.assertSame(client, captor.getValue().getClient());
         org.junit.jupiter.api.Assertions.assertEquals(TypeCompte.EPARGNE, captor.getValue().getTypeCompte());
         org.junit.jupiter.api.Assertions.assertEquals(StatutDemande.VALIDEE, demande.getStatut());
+        verify(notificationService).creerNotification(
+                eq(client),
+                eq(42L),
+                eq("DEMANDE_VALIDEE"),
+                eq("Demande de compte approuvée"),
+                eq("Votre demande d'ouverture de compte EPARGNE a été validée. "
+                        + "Votre compte est désormais actif."));
+    }
+
+    @Test
+    void refusingPendingRequestCreatesNotificationForClient() {
+        var demande = new DemandeCompte();
+        ReflectionTestUtils.setField(demande, "id", 42L);
+        demande.setClient(client);
+        demande.setTypeCompte(TypeCompte.COURANT);
+        when(demandeRepository.findById(42L)).thenReturn(java.util.Optional.of(demande));
+
+        service.refuser(42L);
+
+        org.junit.jupiter.api.Assertions.assertEquals(StatutDemande.REFUSEE, demande.getStatut());
+        verify(notificationService).creerNotification(
+                eq(client),
+                eq(42L),
+                eq("DEMANDE_REFUSEE"),
+                eq("Demande de compte refusée"),
+                eq("Votre demande d'ouverture de compte COURANT a été refusée. "
+                        + "Veuillez contacter votre agence pour plus d'informations."));
     }
 
     @Test
@@ -171,6 +205,8 @@ class DemandeCompteServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.approuver(42L));
         verify(compteRepository, never()).save(any(Compte.class));
+        verify(notificationService, never()).creerNotification(
+                any(), any(), any(), any(), any());
     }
 
     @Test
