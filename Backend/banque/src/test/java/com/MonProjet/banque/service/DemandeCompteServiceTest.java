@@ -9,6 +9,8 @@ import static org.mockito.Mockito.lenient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.MonProjet.banque.Entity.Client;
 import com.MonProjet.banque.Entity.Compte;
@@ -168,5 +171,55 @@ class DemandeCompteServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.approuver(42L));
         verify(compteRepository, never()).save(any(Compte.class));
+    }
+
+    @Test
+    void listerMesDemandesReturnsClientRequestsInDescendingDateOrder() {
+        var recente = demande(TypeCompte.EPARGNE, StatutDemande.EN_ATTENTE,
+                LocalDateTime.of(2026, 12, 1, 12, 0));
+        var ancienne = demande(TypeCompte.COURANT, StatutDemande.REFUSEE,
+                LocalDateTime.of(2026, 11, 1, 12, 0));
+        when(demandeRepository.findByClientOrderByDateCreationDesc(client))
+                .thenReturn(List.of(recente, ancienne));
+
+        var responses = service.listerMesDemandes("client@example.com");
+
+        org.junit.jupiter.api.Assertions.assertEquals(2, responses.size());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                TypeCompte.EPARGNE, responses.get(0).getTypeCompte());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                StatutDemande.EN_ATTENTE, responses.get(0).getStatut());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                recente.getDateCreation(), responses.get(0).getDateCreation());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                TypeCompte.COURANT, responses.get(1).getTypeCompte());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                StatutDemande.REFUSEE, responses.get(1).getStatut());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                ancienne.getDateCreation(), responses.get(1).getDateCreation());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                responses.get(0).getDateCreation().isAfter(responses.get(1).getDateCreation()));
+        verify(demandeRepository).findByClientOrderByDateCreationDesc(client);
+    }
+
+    @Test
+    void listerMesDemandesReturnsEmptyListWhenClientHasNoRequests() {
+        when(demandeRepository.findByClientOrderByDateCreationDesc(client))
+                .thenReturn(List.of());
+
+        var responses = service.listerMesDemandes("client@example.com");
+
+        org.junit.jupiter.api.Assertions.assertTrue(responses.isEmpty());
+        verify(demandeRepository).findByClientOrderByDateCreationDesc(client);
+    }
+
+    private DemandeCompte demande(
+            TypeCompte typeCompte, StatutDemande statut, LocalDateTime dateCreation) {
+        var demande = new DemandeCompte();
+        demande.setClient(client);
+        demande.setTypeCompte(typeCompte);
+        demande.setStatut(statut);
+        ReflectionTestUtils.setField(demande, "dateCreation", dateCreation);
+        return demande;
     }
 }
