@@ -424,7 +424,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 const SuccessCheck(),
                 const SizedBox(height: 20),
                 const Text(
-                  'Virement effectué.',
+                  'Virement effectué avec succès',
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 24,
