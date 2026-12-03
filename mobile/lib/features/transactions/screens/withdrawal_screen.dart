@@ -339,13 +339,19 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                 const SuccessCheck(),
                 const SizedBox(height: 22),
                 const Text(
-                  'Code de retrait prêt',
+                  'Demande de retrait enregistrée',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                   ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Présentez le code au distributeur pour retirer les espèces.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.greyText),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -372,6 +378,10 @@ class _WithdrawalScreenState extends State<WithdrawalScreen> {
                   ),
                   child: Column(
                     children: [
+                      const ReceiptRow(
+                        label: 'Statut',
+                        value: 'En attente du retrait au distributeur',
+                      ),
                       ReceiptRow(
                         label: 'Solde après réservation',
                         value: _formatAmount(response.nouveauSolde),

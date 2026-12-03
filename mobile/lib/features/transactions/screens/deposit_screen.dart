@@ -410,7 +410,7 @@ class _DepositScreenState extends State<DepositScreen> {
                 const SuccessCheck(),
                 const SizedBox(height: 22),
                 const Text(
-                  'Deposit successful',
+                  'Dépôt effectué avec succès',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.text,
